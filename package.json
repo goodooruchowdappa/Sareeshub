@@ -11,12 +11,17 @@
     "test:db": "vitest run tests/db",
     "test:e2e": "python3 tests/e2e/run.py",
     "db:setup-sql": "node scripts/build-setup-sql.mjs",
-    "assets": "node scripts/generate-assets.mjs"
+    "assets": "node scripts/generate-assets.mjs",
+    "build:app": "astro build --config astro.config.app.mjs && npx cap sync android",
+    "open:android": "npx cap open android"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.6",
     "@astrojs/react": "^7.1.4",
     "@astrojs/vercel": "^11.0.22",
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/core": "^9.0.0",
     "@supabase/supabase-js": "^2.119.0",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.4.7",
