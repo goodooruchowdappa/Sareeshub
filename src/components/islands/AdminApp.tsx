@@ -6,9 +6,10 @@ import { rpc, supabase } from "../../lib/supabase";
 import { loadMe, requireSession } from "../../lib/session";
 import { TAG_CATEGORIES, categoryLabel, kindLabel } from "../../lib/config";
 import { budgetLabel, dateIN, mediaUrl, paise, telLink, timeAgo } from "../../lib/format";
+import { uploadPhoto } from "../../lib/image";
 import type { Me, Plan, RequestDetail, TagRef } from "../../lib/types";
 
-type Tab = "overview" | "pending" | "changes" | "shops" | "add" | "reports" | "requests" | "reviews" | "tags" | "plans" | "payments" | "team";
+type Tab = "overview" | "pending" | "changes" | "shops" | "add" | "reports" | "requests" | "reviews" | "tags" | "plans" | "payments" | "team" | "ads";
 type Overview = Record<string, number>;
 type ShopRow = {
   id: string; slug: string; name: string; kind: string; status: string; city: string; state: string | null; country: string;
@@ -69,6 +70,7 @@ export default function AdminApp() {
     ["plans", "Plans"],
     ["payments", "Payments"],
     ["team", "Team"],
+    ["ads", "Advertisement"],
   ];
 
   return (
@@ -94,6 +96,7 @@ export default function AdminApp() {
         {tab === "plans" && <PlansPanel flash={flash} />}
         {tab === "payments" && <PaymentsPanel />}
         {tab === "team" && <TeamPanel flash={flash} />}
+        {tab === "ads" && <AdsPanel flash={flash} />}
       </div>
       {openShop && (
         <ShopDrawer
@@ -899,6 +902,127 @@ function ReportsPanel({ flash, onOpen, onChanged }: { flash: (m: string) => void
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+// ─────────────────────────── Advertisement panel ───────────────────────────
+type AdData = { id?: string; image_url: string | null; text: string | null; link: string | null };
+
+function AdsPanel({ flash }: { flash: (m: string) => void }) {
+  const [ad, setAd] = useState<AdData | null>(null);
+  const [form, setForm] = useState({ text: "", link: "" });
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [active, setActive] = useState(true);
+
+  const load = useCallback(async () => {
+    const res = await call<AdData | null>("get_active_ad");
+    if (res) {
+      setAd(res);
+      setForm({ text: res.text ?? "", link: res.link ?? "" });
+      if (res.image_url) setImagePreview(mediaUrl(res.image_url) ?? null);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0] ?? null;
+    setImageFile(f);
+    if (f) setImagePreview(URL.createObjectURL(f));
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    setBusy(true);
+    try {
+      let imagePath = ad?.image_url ?? null;
+      if (imageFile) {
+        imagePath = await uploadPhoto(imageFile, "shops");
+      }
+      await call("admin_upsert_ad", {
+        p_image_url: imagePath,
+        p_text: form.text || null,
+        p_link: form.link || null,
+        p_active: active,
+      });
+      flash(active ? "Advertisement saved and live" : "Advertisement deactivated");
+      load();
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : "Save failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deactivate() {
+    if (!confirm("Turn off the flying bird advertisement?")) return;
+    setBusy(true);
+    try {
+      await call("admin_upsert_ad", { p_active: false });
+      flash("Advertisement turned off");
+      setAd(null);
+      setImagePreview(null);
+      setForm({ text: "", link: "" });
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <h1 className="text-2xl">Advertisement</h1>
+      <p className="mt-1 text-sm text-muted">
+        The flying bird banner appears on the map page. Upload an image, add a caption and link — it loops continuously across the screen.
+      </p>
+
+      {ad?.image_url && (
+        <div className="card mt-4 flex items-center gap-4 p-4">
+          <img src={mediaUrl(ad.image_url, "thumb") ?? ""} alt="Current ad" className="h-20 w-28 rounded-lg object-cover" />
+          <div className="min-w-0 flex-1">
+            <p className="font-medium">{ad.text ?? <span className="text-muted italic">No caption</span>}</p>
+            {ad.link && <p className="mt-0.5 truncate text-xs text-muted">{ad.link}</p>}
+            <span className="mt-1 inline-block rounded-full bg-leaf-50 px-2 py-0.5 text-xs text-leaf">Live on map</span>
+          </div>
+          <button className="btn-ghost !py-1.5 text-xs text-brand-800" onClick={deactivate} disabled={busy}>
+            Turn off
+          </button>
+        </div>
+      )}
+
+      <form onSubmit={save} className="card mt-4 space-y-4 p-4">
+        <div>
+          <label className="label">Banner image</label>
+          <input type="file" accept="image/*" onChange={onFileChange} className="input" />
+          {imagePreview && (
+            <img src={imagePreview} alt="Preview" className="mt-2 h-32 rounded-xl object-contain border border-sand" />
+          )}
+        </div>
+        <div>
+          <label className="label" htmlFor="ad-text">Caption text</label>
+          <input id="ad-text" className="input" value={form.text} onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
+            placeholder="e.g. Exclusive Kanjeevaram — Shop Now!" />
+        </div>
+        <div>
+          <label className="label" htmlFor="ad-link">Click-through URL</label>
+          <input id="ad-link" className="input" type="url" value={form.link} onChange={(e) => setForm((f) => ({ ...f, link: e.target.value }))}
+            placeholder="https://sareeshub.in/shops/..." />
+        </div>
+        <label className="flex cursor-pointer items-center gap-2 text-sm">
+          <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="rounded" />
+          Active (show on map)
+        </label>
+        {err && <p className="text-sm text-brand-800">{err}</p>}
+        <button type="submit" className="btn-primary w-full" disabled={busy}>
+          {busy ? "Saving…" : "Save advertisement"}
+        </button>
+      </form>
     </div>
   );
 }
