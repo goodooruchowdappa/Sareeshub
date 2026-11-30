@@ -8,6 +8,137 @@ import { directionsLink, formatKm, mediaUrl, placeLine, telLink, whatsappLink } 
 import { trackShop } from "../../lib/track";
 import type { ShopCard, TagRef } from "../../lib/types";
 
+// ── Flying bird advertisement ────────────────────────────────────────────────
+type AdData = { image_url: string | null; text: string | null; link: string | null } | null;
+
+function FlyingBird({ ad }: { ad: AdData }) {
+  if (!ad || (!ad.image_url && !ad.text)) return null;
+
+  const imgUrl = ad.image_url ? mediaUrl(ad.image_url) : null;
+
+  const banner = (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: 4,
+        userSelect: "none",
+        pointerEvents: ad.link ? "auto" : "none",
+      }}
+    >
+      {/* Bird SVG — simple animated silhouette */}
+      <svg
+        viewBox="0 0 80 40"
+        width="80"
+        height="40"
+        style={{ display: "block", filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.25))" }}
+        aria-hidden
+      >
+        {/* Wings flap via CSS animation on the two wing paths */}
+        <style>{`
+          @keyframes wingflap {
+            0%,100% { d: path("M40 20 Q20 10 2 18 Q20 22 40 20"); }
+            50% { d: path("M40 20 Q20 30 2 22 Q20 18 40 20"); }
+          }
+          @keyframes wingflapR {
+            0%,100% { d: path("M40 20 Q60 10 78 18 Q60 22 40 20"); }
+            50% { d: path("M40 20 Q60 30 78 22 Q60 18 40 20"); }
+          }
+          .wing-l { animation: wingflap 0.42s ease-in-out infinite; }
+          .wing-r { animation: wingflapR 0.42s ease-in-out infinite; }
+        `}</style>
+        <path className="wing-l" d="M40 20 Q20 10 2 18 Q20 22 40 20" fill="#1a1a1a" />
+        <path className="wing-r" d="M40 20 Q60 10 78 18 Q60 22 40 20" fill="#1a1a1a" />
+        {/* Body */}
+        <ellipse cx="40" cy="20" rx="5" ry="3.5" fill="#1a1a1a" />
+        {/* Tail */}
+        <path d="M35 20 Q30 24 28 28 Q32 22 36 21Z" fill="#1a1a1a" />
+      </svg>
+
+      {/* Banner carried by the bird */}
+      <div
+        style={{
+          background: "rgba(255,255,255,0.93)",
+          backdropFilter: "blur(6px)",
+          borderRadius: 10,
+          boxShadow: "0 2px 12px rgba(0,0,0,0.18)",
+          padding: "6px 10px",
+          maxWidth: 220,
+          textAlign: "center",
+          border: "1px solid rgba(0,0,0,0.08)",
+        }}
+      >
+        {imgUrl && (
+          <img
+            src={imgUrl}
+            alt=""
+            style={{ width: "100%", maxHeight: 72, objectFit: "contain", borderRadius: 6, marginBottom: ad.text ? 4 : 0 }}
+          />
+        )}
+        {ad.text && (
+          <p
+            style={{
+              margin: 0,
+              fontSize: 12,
+              fontWeight: 600,
+              color: "#1a1a1a",
+              lineHeight: 1.4,
+              whiteSpace: "pre-wrap",
+              wordBreak: "break-word",
+            }}
+          >
+            {ad.text}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      <style>{`
+        @keyframes birdfly {
+          0%   { transform: translate(-160px, 10vh); }
+          12%  { transform: translate(15vw,  5vh);  }
+          25%  { transform: translate(70vw,  18vh); }
+          38%  { transform: translate(calc(100vw + 10px), 35vh); }
+          39%  { transform: translate(calc(100vw + 10px), 35vh) scaleX(-1); }
+          50%  { transform: translate(55vw,  60vh) scaleX(-1); }
+          63%  { transform: translate(20vw,  75vh) scaleX(-1); }
+          75%  { transform: translate(-160px, 55vh) scaleX(-1); }
+          76%  { transform: translate(-160px, 55vh); }
+          88%  { transform: translate(35vw,  30vh); }
+          100% { transform: translate(-160px, 10vh); }
+        }
+        .bird-flight {
+          position: absolute;
+          top: 0;
+          left: 0;
+          z-index: 40;
+          pointer-events: none;
+          animation: birdfly 18s linear infinite;
+          will-change: transform;
+        }
+        .bird-flight[data-linked="true"] {
+          pointer-events: auto;
+        }
+      `}</style>
+      <div
+        className="bird-flight"
+        data-linked={ad.link ? "true" : "false"}
+        style={{ pointerEvents: "none" }}
+      >
+        {ad.link ? (
+          <a href={ad.link} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
+            {banner}
+          </a>
+        ) : banner}
+      </div>
+    </>
+  );
+}
+
 type Filters = { q: string; kind: string; tag: string };
 const LAST_VIEW = "sh:map:view";
 
@@ -48,6 +179,12 @@ export default function MapExplorer() {
   const [locMsg, setLocMsg] = useState<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [tilesFailed, setTilesFailed] = useState(false);
+  const [ad, setAd] = useState<AdData>(null);
+
+  // Fetch active advertisement
+  useEffect(() => {
+    rpc<AdData>(supabase(), "get_active_ad").then(setAd).catch(() => {});
+  }, []);
 
   // Popular tags for the filter
   useEffect(() => {
@@ -530,6 +667,7 @@ export default function MapExplorer() {
       {/* Map */}
       <div className="relative min-w-0 flex-1">
         <div ref={mapEl} className="h-full w-full" />
+        <FlyingBird ad={ad} />
         {!mapReady && <div className="absolute inset-0 grid place-items-center bg-sand text-sm text-muted">Loading map…</div>}
         {tilesFailed && (
           <div className="absolute inset-0 grid place-items-center bg-sand p-6 text-center text-sm text-muted">
