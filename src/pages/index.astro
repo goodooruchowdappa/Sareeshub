@@ -86,6 +86,31 @@ const jsonLd = [
               </div>
             </a>
           )}
+
+          {/* Fallback while there are fewer than 4 sarees with photos: branded panel so the hero never looks empty. */}
+          {data.latest.length < 4 && (
+            <a href="/map" class="group grid gap-2 sm:gap-3" aria-label="Open the map">
+              <div class="relative aspect-[16/10] overflow-hidden rounded-2xl bg-green-800 ring-1 ring-line">
+                {data.featured[0]?.cover
+                  ? <img src={mediaUrl(data.featured[0].cover, "full") ?? undefined} alt={data.featured[0].name} width="900" height="560" class="h-full w-full object-cover opacity-90 transition duration-700 group-hover:scale-[1.03]" loading="eager" />
+                  : <div class="border-pattern absolute inset-0 opacity-30"></div>}
+                <div class="absolute inset-0 bg-gradient-to-t from-green-900/80 via-green-900/10 to-transparent"></div>
+                <div class="absolute bottom-4 left-4 right-4 text-white">
+                  <p class="font-display text-2xl sm:text-3xl">Shops, weavers &amp; sarees</p>
+                  <p class="mt-1 text-sm text-white/75">{data.stats.shops.toLocaleString("en-IN")} sellers across {data.stats.cities.toLocaleString("en-IN")} cities</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2 sm:gap-3">
+                {[
+                  { t: "Find", c: "bg-sand text-green-900" },
+                  { t: "Talk", c: "bg-gold-100 text-gold-700" },
+                  { t: "Visit", c: "bg-green-50 text-green-800" },
+                ].map((x) => (
+                  <div class={`grid aspect-[4/3] place-items-center rounded-2xl font-display text-xl ring-1 ring-line ${x.c}`}>{x.t}</div>
+                ))}
+              </div>
+            </a>
+          )}
         </div>
       </section>
 
