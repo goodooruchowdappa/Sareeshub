@@ -15,7 +15,7 @@ export default function AccountMenu() {
     return () => document.removeEventListener("click", close);
   }, []);
 
-  if (!ready) return <div className="h-9 w-9 animate-pulse rounded-full bg-white/10" aria-hidden />;
+  if (!ready) return <div className="h-9 w-9 animate-pulse rounded-full bg-sand" aria-hidden />;
 
   if (!me)
     return (
@@ -32,7 +32,7 @@ export default function AccountMenu() {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2 rounded-full border border-white/20 bg-white/10 p-0.5 pr-2 text-cream hover:bg-white/15"
+        className="flex items-center gap-2 rounded-full border border-line bg-white p-0.5 pr-2 text-ink hover:bg-sand"
         aria-haspopup="menu"
         aria-expanded={open}
       >
@@ -102,7 +102,7 @@ function Bell({ initial }: { initial: number }) {
   return (
     <div className="relative" ref={ref}>
       <button type="button" onClick={toggle} aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} aria-expanded={open}
-              className="relative grid h-9 w-9 place-items-center rounded-full text-cream hover:bg-white/10" data-testid="bell">
+              className="relative grid h-9 w-9 place-items-center rounded-full text-ink hover:bg-sand" data-testid="bell">
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
           <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
         </svg>
