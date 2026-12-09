@@ -1,0 +1,36 @@
+name: Build Android APK
+# Builds an installable debug APK for the Sarees Hub Android app (no Android Studio needed).
+# Run it from GitHub: Actions -> "Build Android APK" -> Run workflow, then download the
+# "sareeshub-apk" artifact from the finished run.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["android/**", "capacitor.config.ts", ".github/workflows/android-apk.yml"]
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      # The app loads the live site (server.url in capacitor.config.ts), so the bundled web folder only
+      # needs to exist for `cap sync`.
+      - run: mkdir -p dist-app && echo '<!doctype html><title>Sarees Hub</title>' > dist-app/index.html
+      - run: npx cap sync android
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sareeshub-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
