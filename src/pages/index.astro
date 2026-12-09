@@ -43,7 +43,7 @@ const jsonLd = [
   {!data ? <ServiceDown /> : (
     <>
       <section class="border-b border-line bg-cream">
-        <div class="container-x grid gap-8 pb-8 pt-6 sm:py-12 lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:gap-12">
+        <div class="container-x grid gap-8 pb-6 pt-5 sm:py-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:gap-10">
           <div class="min-w-0">
             <p class="text-xs font-semibold uppercase tracking-[0.18em] text-gold-600">Direct from weavers, made for you</p>
             <h1 class="mt-3 text-[2.1rem] leading-[1.08] text-green-900 min-[380px]:text-4xl sm:text-5xl lg:text-[3.4rem]">
@@ -123,7 +123,7 @@ const jsonLd = [
         </div>
       </section>
 
-      <section class="container-x pt-8 sm:pt-12" aria-labelledby="feat-h">
+      <section class="container-x pt-6 sm:pt-8" aria-labelledby="feat-h">
         <div class="flex items-end justify-between gap-4">
           <div>
             <h2 id="feat-h" class="text-2xl sm:text-3xl">Shops & weavers</h2>
@@ -145,7 +145,7 @@ const jsonLd = [
       </section>
 
       {data.latest.length > 0 && (
-        <section class="container-x pt-10 sm:pt-14" aria-labelledby="new-h">
+        <section class="container-x pt-7 sm:pt-9" aria-labelledby="new-h">
           <div class="flex items-end justify-between gap-4">
             <div>
               <h2 id="new-h" class="text-2xl sm:text-3xl">Just added</h2>
@@ -160,7 +160,7 @@ const jsonLd = [
         </section>
       )}
 
-      <section class="container-x pt-10 sm:pt-14" aria-labelledby="craft-h">
+      <section class="container-x pt-7 sm:pt-9" aria-labelledby="craft-h">
         <div class="grid gap-6 rounded-3xl border border-line bg-white p-5 sm:p-8 lg:grid-cols-[1fr_1.2fr] lg:items-center lg:gap-10">
           <div class="min-w-0">
             <p class="text-xs font-semibold uppercase tracking-[0.18em] text-gold-600">From the loom</p>
@@ -180,8 +180,8 @@ const jsonLd = [
         </div>
       </section>
 
-      <section class="container-x pt-10 sm:pt-14" aria-labelledby="custom-h">
-        <div class="grid gap-4 overflow-hidden rounded-2xl bg-green-600 p-5 sm:grid-cols-[1fr_auto] sm:items-center sm:p-7">
+      <section class="container-x pt-7 sm:pt-9" aria-labelledby="custom-h">
+        <div class="grid gap-4 overflow-hidden rounded-2xl bg-green-600 p-5 sm:grid-cols-[1fr_auto] sm:items-center sm:p-6">
           <div class="min-w-0">
             <h2 id="custom-h" class="text-2xl text-white">Can't find the exact saree?</h2>
             <p class="mt-1 max-w-2xl text-white/75">Send a photo and your budget. Shops and weavers near you reply with their own photos and prices. Your first request is free.</p>
@@ -190,7 +190,7 @@ const jsonLd = [
         </div>
       </section>
 
-      <section class="container-x pt-10 sm:pt-14" aria-labelledby="how-h">
+      <section class="container-x pt-7 sm:pt-9" aria-labelledby="how-h">
         <h2 id="how-h" class="text-2xl sm:text-3xl">How it works</h2>
         <ol class="mt-4 grid gap-3 sm:mt-6 md:grid-cols-3 md:gap-4">
           {[
@@ -198,10 +198,10 @@ const jsonLd = [
             { t: "Talk", d: "Call or WhatsApp the shop. Ask for photos, prices and availability." },
             { t: "Visit or order", d: "Get directions, or ask them to courier. Then leave a review for other buyers." },
           ].map((s, i) => (
-            <li class="flex gap-4 rounded-2xl border border-line bg-white p-4 sm:p-5 md:flex-col md:gap-2">
-              <span class="font-display text-4xl leading-none text-green-500 md:text-5xl">{i + 1}</span>
+            <li class="flex items-start gap-3 rounded-2xl border border-line bg-white p-4">
+              <span class="font-display text-3xl leading-none text-green-500">{i + 1}</span>
               <div>
-                <h3 class="text-lg sm:text-xl">{s.t}</h3>
+                <h3 class="text-lg">{s.t}</h3>
                 <p class="mt-0.5 text-sm text-muted">{s.d}</p>
               </div>
             </li>
@@ -209,8 +209,8 @@ const jsonLd = [
         </ol>
       </section>
 
-      <section class="container-x pt-10 sm:pt-14">
-        <div class="flex flex-col gap-4 rounded-2xl bg-green-800 p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:p-8">
+      <section class="container-x pt-7 sm:pt-9">
+        <div class="flex flex-col gap-4 rounded-2xl bg-green-800 p-5 text-white sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
             <h2 class="text-2xl text-white">Own a saree shop or loom?</h2>
             <p class="mt-1 text-white/70">List your shop free. Buyers nearby find you on the map and call you directly.</p>
