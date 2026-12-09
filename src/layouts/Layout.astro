@@ -53,6 +53,13 @@ const year = new Date().getFullYear();
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preconnect" href={PUBLIC_SUPABASE_URL} crossorigin />
     <slot name="head" />
+    <script is:inline>
+      // Safety net: if the sign-in code lands on the home page, finish sign-in on the callback page.
+      (function () {
+        var q = new URLSearchParams(location.search), c = q.get("code");
+        if (location.pathname === "/" && c && /^[0-9a-f-]{20,}$/i.test(c)) location.replace("/auth/callback?code=" + encodeURIComponent(c));
+      })();
+    </script>
   </head>
   <body class:list={[app ? "flex h-dvh flex-col overflow-hidden" : "min-h-dvh flex flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0"]}>
     <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2">Skip to content</a>

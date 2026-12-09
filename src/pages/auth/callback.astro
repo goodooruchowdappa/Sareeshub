@@ -26,8 +26,10 @@ import Layout from "../../layouts/Layout.astro";
       }
       const { data } = await supabase().auth.getSession();
       if (!data.session) throw new Error("No session");
-      await rpc(supabase(), "me").catch(() => {});
-      location.replace(next);
+      const me = await rpc<{ is_admin: boolean; shops: unknown[] }>(supabase(), "me").catch(() => null);
+      // No specific page asked for: send admins to the admin portal and shop owners to their dashboard.
+      const dest = next !== "/" ? next : me?.is_admin ? "/admin" : me?.shops?.length ? "/seller" : "/";
+      location.replace(dest);
     } catch (e) {
       console.error(e);
       msg.textContent = "Sign-in failed. Redirecting…";

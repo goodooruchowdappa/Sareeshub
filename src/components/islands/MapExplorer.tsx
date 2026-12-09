@@ -32,6 +32,7 @@ function FlyingBird({ ad }: { ad: AdData }) {
         viewBox="0 0 80 40"
         width="80"
         height="40"
+        className="bird-body"
         style={{ display: "block", filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.25))" }}
         aria-hidden
       >
@@ -45,8 +46,8 @@ function FlyingBird({ ad }: { ad: AdData }) {
             0%,100% { d: path("M40 20 Q60 10 78 18 Q60 22 40 20"); }
             50% { d: path("M40 20 Q60 30 78 22 Q60 18 40 20"); }
           }
-          .wing-l { animation: wingflap 0.42s ease-in-out infinite; }
-          .wing-r { animation: wingflapR 0.42s ease-in-out infinite; }
+          .wing-l { animation: wingflap 0.8s ease-in-out infinite; }
+          .wing-r { animation: wingflapR 0.8s ease-in-out infinite; }
         `}</style>
         <path className="wing-l" d="M40 20 Q20 10 2 18 Q20 22 40 20" fill="#1a1a1a" />
         <path className="wing-r" d="M40 20 Q60 10 78 18 Q60 22 40 20" fill="#1a1a1a" />
@@ -63,8 +64,8 @@ function FlyingBird({ ad }: { ad: AdData }) {
           backdropFilter: "blur(6px)",
           borderRadius: 10,
           boxShadow: "0 2px 12px rgba(0,0,0,0.18)",
-          padding: "6px 10px",
-          maxWidth: 220,
+          padding: "4px 8px",
+          maxWidth: 150,
           textAlign: "center",
           border: "1px solid rgba(0,0,0,0.08)",
         }}
@@ -73,14 +74,14 @@ function FlyingBird({ ad }: { ad: AdData }) {
           <img
             src={imgUrl}
             alt=""
-            style={{ width: "100%", maxHeight: 72, objectFit: "contain", borderRadius: 6, marginBottom: ad.text ? 4 : 0 }}
+            style={{ display: "block", margin: "0 auto", width: "auto", maxWidth: "100%", maxHeight: 34, objectFit: "contain", borderRadius: 4, marginBottom: ad.text ? 3 : 0 }}
           />
         )}
         {ad.text && (
           <p
             style={{
               margin: 0,
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: 600,
               color: "#1a1a1a",
               lineHeight: 1.4,
@@ -99,31 +100,40 @@ function FlyingBird({ ad }: { ad: AdData }) {
     <>
       <style>{`
         @keyframes birdfly {
-          0%   { transform: translate(-160px, 10vh); }
-          12%  { transform: translate(15vw,  5vh);  }
-          25%  { transform: translate(70vw,  18vh); }
-          38%  { transform: translate(calc(100vw + 10px), 35vh); }
-          39%  { transform: translate(calc(100vw + 10px), 35vh) scaleX(-1); }
-          50%  { transform: translate(55vw,  60vh) scaleX(-1); }
-          63%  { transform: translate(20vw,  75vh) scaleX(-1); }
-          75%  { transform: translate(-160px, 55vh) scaleX(-1); }
-          76%  { transform: translate(-160px, 55vh); }
-          88%  { transform: translate(35vw,  30vh); }
-          100% { transform: translate(-160px, 10vh); }
+          0%   { transform: translate(2cqw, 8cqh); }
+          25%  { transform: translate(calc(100cqw - 160px), 22cqh); }
+          50%  { transform: translate(28cqw, 58cqh); }
+          75%  { transform: translate(calc(100cqw - 160px), 72cqh); }
+          100% { transform: translate(2cqw, 8cqh); }
+        }
+        @keyframes birdturn {
+          0%, 24.9% { transform: scaleX(1); }
+          25%, 49.9% { transform: scaleX(-1); }
+          50%, 74.9% { transform: scaleX(1); }
+          75%, 100% { transform: scaleX(-1); }
+        }
+        .bird-lane {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          pointer-events: none;
+          container-type: size;
+          z-index: 40;
         }
         .bird-flight {
           position: absolute;
           top: 0;
           left: 0;
-          z-index: 40;
           pointer-events: none;
-          animation: birdfly 18s linear infinite;
+          animation: birdfly 90s ease-in-out infinite;
           will-change: transform;
         }
+        .bird-flight .bird-body { animation: birdturn 90s step-end infinite; }
         .bird-flight[data-linked="true"] {
           pointer-events: auto;
         }
       `}</style>
+      <div className="bird-lane">
       <div
         className="bird-flight"
         data-linked={ad.link ? "true" : "false"}
@@ -134,6 +144,7 @@ function FlyingBird({ ad }: { ad: AdData }) {
             {banner}
           </a>
         ) : banner}
+      </div>
       </div>
     </>
   );

@@ -51,7 +51,7 @@ declare
   _row public.advertisements;
 begin
   -- Deactivate all existing ads then insert fresh (simple single-ad model)
-  update public.advertisements set active = false, updated_at = now();
+  update public.advertisements set active = false, updated_at = now() where active = true;
 
   if p_active then
     insert into public.advertisements (image_url, text, link, active, updated_at)
