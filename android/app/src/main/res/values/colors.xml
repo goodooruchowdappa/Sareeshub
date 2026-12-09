@@ -1,8 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <!-- Brand colors matching Sarees Hub web -->
-    <color name="colorPrimary">#9b2335</color>
-    <color name="colorPrimaryDark">#7a1a28</color>
-    <color name="colorAccent">#c8993a</color>
-    <color name="ic_launcher_background">#fdf6ec</color>
+    <!-- Sarees Hub brand: deep green + gold -->
+    <color name="colorPrimary">#2f4938</color>
+    <color name="colorPrimaryDark">#183f2c</color>
+    <color name="colorAccent">#c8922a</color>
 </resources>
