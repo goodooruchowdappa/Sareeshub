@@ -1,6 +1,15 @@
 node_modules/
 dist/
+dist-app/
 .astro/
+
+# Capacitor Android build outputs (keep source, ignore compiled)
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+*.apk
+*.aab
 .wrangler/
 .env
 .env.*
