@@ -28,13 +28,14 @@ function readUrl() {
 }
 
 type PreviewProps = {
-  /** Seller preview: show only this shop, centred on it, so a seller sees exactly what buyers see. */
-  previewShopId?: string;
+  /** Seller preview: show only this shop (even before approval), so a seller sees what buyers will see. */
+  previewShop?: ShopCard;
   previewCenter?: [number, number];
 };
 
-export default function MapExplorer({ previewShopId, previewCenter }: PreviewProps = {}) {
-  const preview = !!previewShopId;
+export default function MapExplorer({ previewShop, previewCenter }: PreviewProps = {}) {
+  const preview = !!previewShop;
+  const previewShopId = previewShop?.id;
   const mapEl = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const popupRef = useRef<Popup | null>(null);
@@ -79,6 +80,12 @@ export default function MapExplorer({ previewShopId, previewCenter }: PreviewPro
   const fetchShops = useCallback(async () => {
     const map = mapRef.current;
     if (!map) return;
+    if (previewShop) {
+      setShops([previewShop]);
+      setTotal(1);
+      setLoading(false);
+      return;
+    }
     const b = map.getBounds();
     const c = map.getCenter();
     const origin = me ?? { lat: c.lat, lng: c.lng };
@@ -99,9 +106,8 @@ export default function MapExplorer({ previewShopId, previewCenter }: PreviewPro
         p_limit: 300,
       });
       if (id !== reqId.current) return;
-      if (previewShopId) res.items = res.items.filter((x) => x.id === previewShopId);
       setShops(res.items);
-      setTotal(previewShopId ? res.items.length : res.total);
+      setTotal(res.total);
       // Nothing in view (common in towns we don't cover yet): show the closest shops anywhere.
       if (!previewShopId && res.items.length === 0 && !filters.q) {
         rpc<ShopCard[]>(supabase(), "nearest_shops", { p_lat: origin.lat, p_lng: origin.lng, p_kind: filters.kind || null, p_tag: filters.tag || null, p_limit: 5 })
@@ -399,7 +405,13 @@ export default function MapExplorer({ previewShopId, previewCenter }: PreviewPro
         className={`${sheet === "list" ? "flex" : "hidden"} absolute inset-0 z-20 flex-col bg-cream md:static md:z-auto md:flex md:w-[380px] md:shrink-0 md:border-r md:border-line`}
         aria-label="Shops in this area"
       >
-        <div className="space-y-2 border-b border-line p-3">
+        {preview && (
+          <div className="border-b border-line p-3">
+            <p className="text-sm font-semibold">Your shop on the map</p>
+            <p className="text-xs text-muted">Buyers tap your pin or this card to see your shop.</p>
+          </div>
+        )}
+        <div className={`space-y-2 border-b border-line p-3 ${preview ? "hidden" : ""}`}>
           <SearchBox
             value={filters.q}
             near={me ?? (mapRef.current ? { lat: mapRef.current.getCenter().lat, lng: mapRef.current.getCenter().lng } : undefined)}
@@ -450,7 +462,7 @@ export default function MapExplorer({ previewShopId, previewCenter }: PreviewPro
 
         <div className="flex items-center justify-between px-3 py-2 text-xs text-muted">
           <span aria-live="polite">
-            {loading ? "Loading…" : `${total} ${total === 1 ? "place" : "places"} in this area`}
+            {preview ? "" : loading ? "Loading…" : `${total} ${total === 1 ? "place" : "places"} in this area`}
             {tooMany && ` · showing ${shops.length}, zoom in for more`}
           </span>
           <button className="btn-ghost !px-2 !py-1 text-xs md:hidden" onClick={() => setSheet("map")}>
