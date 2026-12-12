@@ -51,10 +51,12 @@
 
 @layer base {
   html {
+    overflow-x: clip;
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
   }
   body {
+    overflow-x: clip;
     @apply bg-cream text-ink font-sans antialiased;
   }
   h1, h2, h3 {

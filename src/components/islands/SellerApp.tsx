@@ -252,9 +252,9 @@ function Overview({ data, go }: { data: MyShop; go: (t: Tab) => void }) {
             <p className="text-sm font-semibold">Share your shop page</p>
             <p className="text-xs text-muted">Put it on your WhatsApp status, Instagram bio and visiting cards.</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              <input readOnly value={url} className="input flex-1" onFocus={(e) => e.target.select()} aria-label="Shop link" />
+              <input readOnly value={url} className="input w-full basis-full truncate text-sm" onFocus={(e) => e.target.select()} aria-label="Shop link" />
               <CopyBtn text={url} />
-              <a className="btn-whatsapp" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(`Visit ${s.name} on SareesHub — see our sarees, timings and directions: ${url}`)}`}>Share on WhatsApp</a>
+              <a className="btn-whatsapp flex-1 justify-center" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(`Visit ${s.name} on SareesHub — see our sarees, timings and directions: ${url}`)}`}>Share on WhatsApp</a>
             </div>
           </div>
         )}
