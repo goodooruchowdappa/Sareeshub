@@ -9,7 +9,7 @@ import { budgetLabel, dateIN, mediaUrl, paise, telLink, timeAgo } from "../../li
 import { uploadPhoto } from "../../lib/image";
 import type { Me, Plan, RequestDetail, TagRef } from "../../lib/types";
 
-type Tab = "overview" | "pending" | "changes" | "shops" | "add" | "reports" | "requests" | "reviews" | "tags" | "plans" | "payments" | "team" | "ads";
+type Tab = "overview" | "pending" | "changes" | "shops" | "add" | "reports" | "requests" | "reviews" | "tags" | "plans" | "payments" | "team" | "ads" | "notify";
 type Overview = Record<string, number>;
 type ShopRow = {
   id: string; slug: string; name: string; kind: string; status: string; city: string; state: string | null; country: string;
@@ -71,6 +71,7 @@ export default function AdminApp() {
     ["payments", "Payments"],
     ["team", "Team"],
     ["ads", "Advertisement"],
+    ["notify", "Notifications"],
   ];
 
   return (
@@ -89,6 +90,7 @@ export default function AdminApp() {
         {tab === "changes" && <ShopList key="c" changes onOpen={setOpenShop} />}
         {tab === "shops" && <ShopList key="a" onOpen={setOpenShop} filterable />}
         {tab === "requests" && <RequestsPanel flash={flash} />}
+        {tab === "notify" && <NotifyPanel flash={flash} />}
         {tab === "add" && <AddShopPanel onCreated={(id, m) => { flash(m); refreshOv(); setOpenShop(id); go("shops"); }} />}
         {tab === "reports" && <ReportsPanel flash={flash} onOpen={setOpenShop} onChanged={refreshOv} />}
         {tab === "reviews" && <ReviewsPanel flash={flash} />}
@@ -952,6 +954,134 @@ function AdRequests({ flash, onApproved }: { flash: (m: string) => void; onAppro
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+type Broadcast = { id: string; audience: string; detail: string | null; title: string; recipients: number; created_at: string };
+const AUDIENCES: [string, string][] = [
+  ["user", "One person (by email)"],
+  ["all", "Everyone"],
+  ["sellers", "All sellers"],
+  ["buyers", "All buyers (no shop)"],
+  ["pending_sellers", "Sellers waiting for approval"],
+  ["plan", "Sellers on a plan…"],
+];
+const TEMPLATES: { label: string; audience: string; title: string; body: string; link: string }[] = [
+  { label: "Welcome", audience: "user", title: "Welcome to Sarees Hub", body: "Thank you for joining. Find saree shops and weavers near you, or send a custom saree request.", link: "/" },
+  { label: "Offer: upgrade plan", audience: "plan", title: "Special offer on Sarees Hub plans", body: "Upgrade this week and get more reach, more sarees and buyer requests near you.", link: "/seller?tab=plan" },
+  { label: "Finish your listing", audience: "pending_sellers", title: "Complete your shop listing", body: "Add timings and at least 3 sarees so your shop is ready to go live.", link: "/seller" },
+  { label: "Unlock custom requests", audience: "plan", title: "Buyers near you are asking for sarees", body: "Choose a plan that includes custom requests to see and reply to them.", link: "/seller?tab=plan" },
+];
+
+function NotifyPanel({ flash }: { flash: (m: string) => void }) {
+  const [aud, setAud] = useState("sellers");
+  const [email, setEmail] = useState("");
+  const [plans, setPlans] = useState<{ code: string; name: string; price_inr: number }[]>([]);
+  const [plan, setPlan] = useState("");
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [link, setLink] = useState("/seller?tab=plan");
+  const [mail, setMail] = useState(false);
+  const [count, setCount] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [hist, setHist] = useState<Broadcast[]>([]);
+  const detail = aud === "user" ? email : aud === "plan" ? plan : null;
+
+  const loadHist = useCallback(() => { call<Broadcast[]>("admin_broadcasts").then(setHist).catch(() => {}); }, []);
+  useEffect(() => {
+    loadHist();
+    call<{ code: string; name: string; price_inr: number }[]>("list_plans", { p_audience: "seller" }).then((p) => { setPlans(p); if (p[0]) setPlan(p[0].code); }).catch(() => {});
+  }, [loadHist]);
+  useEffect(() => {
+    setCount(null);
+    if (aud === "user" && !email.includes("@")) return;
+    if (aud === "plan" && !plan) return;
+    const t = setTimeout(() => { call<number>("admin_audience_count", { p_audience: aud, p_detail: detail }).then(setCount).catch(() => setCount(null)); }, 300);
+    return () => clearTimeout(t);
+  }, [aud, email, plan, detail]);
+
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    if (!count) return flash("No one matches this audience.");
+    if (!confirm(`Send to ${count} ${count === 1 ? "person" : "people"}? This cannot be undone.`)) return;
+    setBusy(true);
+    try {
+      const r = await call<{ sent: number }>("admin_send_notification", { p_audience: aud, p_detail: detail, p_title: title, p_body: body, p_link: link || null, p_email: mail });
+      flash(`Sent to ${r.sent}`);
+      setTitle(""); setBody("");
+      loadHist();
+    } catch (x) {
+      flash(x instanceof Error ? x.message : "Failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="max-w-2xl">
+      <h2 className="text-xl">Send notifications</h2>
+      <p className="mt-1 text-sm text-muted">Shows in the bell icon of each person. Use it for a single message, a broadcast, or an offer for a plan.</p>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        <span className="self-center text-xs font-semibold text-muted">Quick start:</span>
+        {TEMPLATES.map((t) => (
+          <button key={t.label} type="button" className="chip" onClick={() => { setAud(t.audience); setTitle(t.title); setBody(t.body); setLink(t.link); }}>{t.label}</button>
+        ))}
+      </div>
+      <form onSubmit={send} className="card mt-3 space-y-4 p-5">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="n-a">Send to</label>
+            <select id="n-a" className="input" value={aud} onChange={(e) => setAud(e.target.value)}>
+              {AUDIENCES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </div>
+          {aud === "user" && (
+            <div>
+              <label className="label" htmlFor="n-e">Their email</label>
+              <input id="n-e" className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@gmail.com" />
+            </div>
+          )}
+          {aud === "plan" && (
+            <div>
+              <label className="label" htmlFor="n-p">Plan</label>
+              <select id="n-p" className="input" value={plan} onChange={(e) => setPlan(e.target.value)}>
+                {plans.map((p) => <option key={p.code} value={p.code}>{p.name}{p.price_inr === 0 ? " (free)" : ` (₹${p.price_inr})`}</option>)}
+              </select>
+            </div>
+          )}
+        </div>
+        <p className="text-sm">{count == null ? <span className="text-muted">Choose who to send to…</span> : <>This reaches <strong>{count}</strong> {count === 1 ? "person" : "people"}.</>}</p>
+        <div>
+          <label className="label" htmlFor="n-t">Title *</label>
+          <input id="n-t" className="input" required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} />
+        </div>
+        <div>
+          <label className="label" htmlFor="n-b">Message</label>
+          <textarea id="n-b" className="input min-h-24" maxLength={400} value={body} onChange={(e) => setBody(e.target.value)} />
+        </div>
+        <div>
+          <label className="label" htmlFor="n-l">Opens this page when tapped</label>
+          <input id="n-l" className="input" value={link} onChange={(e) => setLink(e.target.value)} placeholder="/seller?tab=plan" />
+          <p className="mt-1 text-xs text-muted">Must start with /. Examples: /seller?tab=plan · /requests · /map</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={mail} onChange={(e) => setMail(e.target.checked)} /> Also send as an email (only if email is set up)</label>
+        <button className="btn-primary" disabled={busy || !count}>{busy ? "Sending…" : "Send notification"}</button>
+      </form>
+
+      {hist.length > 0 && (
+        <div className="mt-6">
+          <h3 className="text-lg">Recently sent</h3>
+          <ul className="mt-2 space-y-2">
+            {hist.map((h) => (
+              <li key={h.id} className="card p-3 text-sm">
+                <p className="font-medium">{h.title}</p>
+                <p className="text-xs text-muted">{AUDIENCES.find(([v]) => v === h.audience)?.[1] ?? h.audience}{h.detail ? ` · ${h.detail}` : ""} · {h.recipients} sent · {dateIN(h.created_at)}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
