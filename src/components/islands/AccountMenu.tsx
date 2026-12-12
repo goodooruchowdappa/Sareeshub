@@ -113,17 +113,20 @@ function Bell({ initial }: { initial: number }) {
         )}
       </button>
       {open && (
-        <div className="card fixed inset-x-2 top-16 z-[60] max-h-[70vh] overflow-auto p-1 text-sm text-ink sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-80">
-          <p className="border-b border-line px-3 py-2 font-semibold">Notifications</p>
+        <div className="card fixed inset-x-2 top-[4.5rem] z-[60] max-h-[calc(100dvh-4.5rem-5.5rem-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain p-1 text-sm text-ink sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:max-h-[70vh] sm:w-96">
+          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white px-3 py-2">
+            <p className="font-semibold">Notifications</p>
+            <button type="button" onClick={() => setOpen(false)} aria-label="Close notifications" className="grid h-7 w-7 place-items-center rounded-full text-lg leading-none text-muted hover:bg-sand">×</button>
+          </div>
           {items === null ? (
             <div className="m-3 h-12 animate-pulse rounded-lg bg-sand" />
           ) : items.length === 0 ? (
             <p className="px-3 py-6 text-center text-muted">You're all caught up.</p>
           ) : (
             items.map((n) => (
-              <a key={n.id} href={n.link ?? "#"} className={`block rounded-lg px-3 py-2 hover:bg-sand ${n.read ? "" : "bg-brand-50"}`}>
-                <p className="font-medium">{n.title}</p>
-                {n.body && <p className="line-clamp-2 text-xs text-muted">{n.body}</p>}
+              <a key={n.id} href={n.link ?? "#"} className={`block rounded-lg border-b border-line/60 px-3 py-2.5 last:border-0 hover:bg-sand ${n.read ? "" : "bg-brand-50"}`}>
+                <p className="text-sm font-semibold leading-snug">{n.title.replace(/Sarees Hub/g, "SareesHub")}</p>
+                {n.body && <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted">{n.body.replace(/Sarees Hub/g, "SareesHub")}</p>}
                 <p className="mt-0.5 text-[11px] text-muted">{timeAgo(n.created_at)}</p>
               </a>
             ))
