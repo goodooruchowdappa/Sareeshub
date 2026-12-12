@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { rpc, supabase } from "../../lib/supabase";
-import { getSession, signInWithGoogle } from "../../lib/session";
+import { getSession } from "../../lib/session";
+import { showLoginGate } from "../../lib/gate";
 
 export default function FavoriteButton({ shopId }: { shopId: string }) {
   const [saved, setSaved] = useState(false);
@@ -14,7 +15,7 @@ export default function FavoriteButton({ shopId }: { shopId: string }) {
 
   async function toggle() {
     const s = await getSession();
-    if (!s) return signInWithGoogle(window.location.pathname + window.location.search);
+    if (!s) return showLoginGate("save");
     setBusy(true);
     try {
       setSaved(await rpc<boolean>(supabase(), "toggle_favorite", { p_shop: shopId }));

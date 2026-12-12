@@ -125,6 +125,10 @@ const year = new Date().getFullYear();
     <main id="main" class:list={[app ? "relative min-h-0 flex-1" : "flex-1"]}>
       <slot />
     </main>
+    <script>
+      import { installGate } from "../lib/gate";
+      installGate();
+    </script>
 
     {!app && !hideFooter && !sellerMode && (
       <footer class="mt-10 border-t border-green-800 bg-green-800">
