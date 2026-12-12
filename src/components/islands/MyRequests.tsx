@@ -194,7 +194,7 @@ function Detail({ id, sent, back }: { id: string; sent: boolean; back: () => voi
         ) : (
           <ul className="mt-4 space-y-4">
             {d.responses.map((x) => {
-              const msg = `Hi ${x.shop.name}, I saw your reply on Sarees Hub to my request "${r.title}".`;
+              const msg = `Hi ${x.shop.name}, I saw your reply on SareesHub to my request "${r.title}".`;
               return (
                 <li key={x.id} className={`card p-4 sm:p-5 ${x.status === "shortlisted" ? "ring-2 ring-zari-500" : ""} ${x.status === "declined" ? "opacity-60" : ""}`} data-testid="reply">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -239,7 +239,7 @@ function Detail({ id, sent, back }: { id: string; sent: boolean; back: () => voi
             })}
           </ul>
         )}
-        <p className="mt-4 text-xs text-muted">Tip: confirm the final price, delivery and returns with the seller before paying. Sarees Hub doesn't take payment for sarees.</p>
+        <p className="mt-4 text-xs text-muted">Tip: confirm the final price, delivery and returns with the seller before paying. SareesHub doesn't take payment for sarees.</p>
       </section>
 
       {zoom && (

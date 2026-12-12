@@ -47,7 +47,7 @@ export async function buyPlan(shopId: string | null, planCode: string, prefill: 
       order_id: order.order_id,
       amount: order.amount,
       currency: order.currency,
-      name: "Sarees Hub",
+      name: "SareesHub",
       description: order.description,
       image: `${location.origin}/icons/icon-192.png`,
       prefill,

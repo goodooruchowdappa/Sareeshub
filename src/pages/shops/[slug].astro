@@ -22,7 +22,7 @@ const d = data!;
 const s = d?.shop;
 const url = s ? absoluteUrl(`/shops/${s.slug}`) : "";
 const photos = s?.photos ?? [];
-const waText = s ? `Hi ${s.name}, I found your shop on Sarees Hub (${url}). I'd like to know more about your sarees.` : "";
+const waText = s ? `Hi ${s.name}, I found your shop on SareesHub (${url}). I'd like to know more about your sarees.` : "";
 const description = s
   ? truncate(
       s.tagline ||
@@ -141,7 +141,7 @@ const totalReviews = s ? Object.values(d.rating_breakdown ?? {}).reduce((a, b) =
       <div class="flex flex-wrap items-center gap-2">
         <span class="badge bg-green-50 text-green-800">{kindLabel(s.kind)}</span>
         {s.unclaimed
-          ? <span class="badge bg-sand text-muted" title="Added by our team. The owner hasn't joined yet — call to confirm details.">Listed by Sarees Hub</span>
+          ? <span class="badge bg-sand text-muted" title="Added by our team. The owner hasn't joined yet — call to confirm details.">Listed by SareesHub</span>
           : <span class="badge bg-leaf-50 text-leaf">✓ Verified listing</span>}
         {s.featured && <span class="badge bg-green-100 text-green-700">★ Featured</span>}
       </div>
@@ -170,7 +170,7 @@ const totalReviews = s ? Object.values(d.rating_breakdown ?? {}).reduce((a, b) =
         </a>
         <FavoriteButton client:load shopId={s.id} />
         <button type="button" class="btn-outline" data-share={url} data-share-title={s.name}>Share</button>
-        <a class="btn-outline" target="_blank" rel="noopener noreferrer" href={`https://wa.me/?text=${encodeURIComponent(`${s.name}, ${s.city} on Sarees Hub: ${url}`)}`}>Share on WhatsApp</a>
+        <a class="btn-outline" target="_blank" rel="noopener noreferrer" href={`https://wa.me/?text=${encodeURIComponent(`${s.name}, ${s.city} on SareesHub: ${url}`)}`}>Share on WhatsApp</a>
       </div>
 
       {s.description && (
@@ -284,7 +284,7 @@ const totalReviews = s ? Object.values(d.rating_breakdown ?? {}).reduce((a, b) =
       <div class="space-y-2 px-1 text-xs text-muted">
         <p>
           {s.unclaimed
-            ? "Added by the Sarees Hub team from a visit or call. Call before visiting to confirm timings."
+            ? "Added by the SareesHub team from a visit or call. Call before visiting to confirm timings."
             : `Listed since ${dateIN(s.approved_at)}. Prices and stock are set by the seller — confirm with them before visiting.`}
         </p>
         <ShopReport client:idle shopId={s.id} shopName={s.name} unclaimed={!!s.unclaimed} />

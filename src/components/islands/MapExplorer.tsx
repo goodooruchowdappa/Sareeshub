@@ -543,7 +543,7 @@ export default function MapExplorer({ previewShop, previewCenter }: PreviewProps
                   <div className="mt-1.5 flex gap-1.5">
                     <a href={telLink(s.phone)} data-gate="call" onClick={() => trackShop(s.id, "call")} className="btn-outline !px-2.5 !py-1 text-xs">Call</a>
                     <a
-                      href={whatsappLink(s.whatsapp || s.phone, `Hi ${s.name}, I found you on Sarees Hub.`)}
+                      href={whatsappLink(s.whatsapp || s.phone, `Hi ${s.name}, I found you on SareesHub.`)}
                       data-gate="whatsapp"
                       target="_blank"
                       rel="noopener"
@@ -621,7 +621,7 @@ export default function MapExplorer({ previewShop, previewCenter }: PreviewProps
                   <p className="text-xs">{s.rating_count ? `★ ${Number(s.rating_avg).toFixed(1)} (${s.rating_count})` : "New listing"}</p>
                   <div className="mt-2 flex gap-1.5">
                     <a href={telLink(s.phone)} data-gate="call" className="btn-primary flex-1 !px-2 !py-2 text-xs" onClick={() => trackShop(s.id, "call")}>Call</a>
-                    <a href={whatsappLink(s.whatsapp || s.phone, `Hi ${s.name}, I found you on Sarees Hub.`)} data-gate="whatsapp" target="_blank" rel="noopener" className="btn-whatsapp flex-1 !px-2 !py-2 text-xs" onClick={() => trackShop(s.id, "whatsapp")}>WhatsApp</a>
+                    <a href={whatsappLink(s.whatsapp || s.phone, `Hi ${s.name}, I found you on SareesHub.`)} data-gate="whatsapp" target="_blank" rel="noopener" className="btn-whatsapp flex-1 !px-2 !py-2 text-xs" onClick={() => trackShop(s.id, "whatsapp")}>WhatsApp</a>
                     <a href={directionsLink(s.lat, s.lng)} data-gate="directions" target="_blank" rel="noopener" className="btn-outline !px-2.5 !py-2" aria-label="Directions" onClick={() => trackShop(s.id, "directions")}>
                       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M12 22s7-6.2 7-12a7 7 0 10-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="10" r="2.5" /></svg>
                     </a>

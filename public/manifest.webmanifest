@@ -1,6 +1,6 @@
 {
-  "name": "Sarees Hub",
-  "short_name": "Sarees Hub",
+  "name": "SareesHub",
+  "short_name": "SareesHub",
   "description": "Find saree shops, weavers and sarees near you.",
   "start_url": "/",
   "display": "standalone",
