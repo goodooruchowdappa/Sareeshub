@@ -909,6 +909,53 @@ function ReportsPanel({ flash, onOpen, onChanged }: { flash: (m: string) => void
 // ─────────────────────────── Advertisement panel ───────────────────────────
 type AdData = { id?: string; image_url: string | null; text: string | null; link: string | null };
 
+type AdReq = { id: string; shop_name: string; city: string; text: string | null; image_url: string | null; link: string; status: string; created_at: string };
+
+function AdRequests({ flash, onApproved }: { flash: (m: string) => void; onApproved: () => void }) {
+  const [rows, setRows] = useState<AdReq[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const load = useCallback(() => {
+    call<AdReq[]>("admin_list_ad_requests", { p_status: "pending" }).then(setRows).catch(() => {});
+  }, []);
+  useEffect(load, [load]);
+  async function decide(r: AdReq, approve: boolean) {
+    let note: string | null = null;
+    if (!approve) note = prompt("Reason (the seller will see this):") ?? null;
+    else if (!confirm("Approve? This replaces the ad that is live now.")) return;
+    setBusy(r.id);
+    try {
+      await call("admin_review_ad_request", { p_id: r.id, p_approve: approve, p_note: note });
+      flash(approve ? "Approved and live" : "Rejected");
+      load();
+      if (approve) onApproved();
+    } catch (e) {
+      flash(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+  if (rows.length === 0) return null;
+  return (
+    <div className="mt-4">
+      <h2 className="text-lg">Seller requests ({rows.length})</h2>
+      <ul className="mt-2 space-y-2">
+        {rows.map((r) => (
+          <li key={r.id} className="card flex flex-wrap items-center gap-3 p-3">
+            {r.image_url && <img src={mediaUrl(r.image_url, "thumb") ?? ""} alt="" className="h-16 w-16 rounded-lg object-cover" />}
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">{r.text || "(picture only)"}</p>
+              <p className="text-xs text-muted">{r.shop_name} · {r.city}</p>
+              <a href={r.link} target="_blank" rel="noopener noreferrer" className="block truncate text-xs text-green-700 underline">{r.link}</a>
+            </div>
+            <button className="btn-primary !py-1.5" disabled={busy === r.id} onClick={() => decide(r, true)}>Approve</button>
+            <button className="btn-outline !py-1.5" disabled={busy === r.id} onClick={() => decide(r, false)}>Reject</button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function AdsPanel({ flash }: { flash: (m: string) => void }) {
   const [ad, setAd] = useState<AdData | null>(null);
   const [form, setForm] = useState({ text: "", link: "" });
@@ -981,6 +1028,7 @@ function AdsPanel({ flash }: { flash: (m: string) => void }) {
       <p className="mt-1 text-sm text-muted">
         The flying bird banner appears on the map page. Upload an image, add a caption and link — it loops continuously across the screen.
       </p>
+      <AdRequests flash={flash} onApproved={load} />
 
       {ad?.image_url && (
         <div className="card mt-4 flex items-center gap-4 p-4">

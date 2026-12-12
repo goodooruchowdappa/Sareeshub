@@ -3,6 +3,7 @@ import ShopForm, { shopToValues, valuesToPayload } from "./ShopForm";
 import ImageUploader from "./ImageUploader";
 import TagPicker from "./TagPicker";
 import SellerRequests from "./SellerRequests";
+import SellerAdvertise from "./SellerAdvertise";
 import { rpc, supabase } from "../../lib/supabase";
 import { loadMe, requireSession } from "../../lib/session";
 import { buyPlan } from "../../lib/checkout";
@@ -26,7 +27,7 @@ type MyShop = {
   reviews: { id: string; rating: number; comment: string | null; created_at: string; author: string; seller_reply: string | null; hidden: boolean }[];
   payments: { id: string; plan_code: string; amount_paise: number; status: string; provider: string; razorpay_payment_id: string | null; method: string | null; created_at: string; paid_at: string | null }[];
 };
-type Tab = "overview" | "requests" | "details" | "sarees" | "reviews" | "plan";
+type Tab = "overview" | "advertise" | "requests" | "details" | "sarees" | "reviews" | "plan";
 
 export default function SellerApp() {
   const [me, setMe] = useState<Me | null>(null);
@@ -94,6 +95,7 @@ export default function SellerApp() {
     ["sarees", `Sarees (${data.usage.products})`],
     ["details", "Shop details"],
     ["reviews", `Reviews (${data.reviews.length})`],
+    ["advertise", "Advertise"],
     ["plan", "Plan & billing"],
   ];
 
@@ -110,6 +112,7 @@ export default function SellerApp() {
               {me.shops.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>
           )}
+          <a href={`/seller/preview?shop=${s.id}`} className="btn-outline">Preview my map</a>
           {s.status === "approved" && <a href={`/shops/${s.slug}?fresh=1`} target="_blank" className="btn-outline">View public page ↗</a>}
           <a href="/seller/register" className="btn-ghost text-sm">+ Add branch</a>
         </div>
@@ -145,6 +148,7 @@ export default function SellerApp() {
         {tab === "requests" && <SellerRequests shopId={s.id} goPlan={() => go("plan")} flash={flash} />}
         {tab === "sarees" && <Sarees data={data} reload={reload} flash={flash} go={go} />}
         {tab === "reviews" && <Reviews data={data} reload={reload} flash={flash} />}
+        {tab === "advertise" && <SellerAdvertise shopId={s.id} flash={flash} />}
         {tab === "plan" && <Billing data={data} me={me} reload={reload} flash={flash} />}
       </div>
 
@@ -439,7 +443,7 @@ function ProductEditor({ shopId, initial, onCancel, onSaved }: { shopId: string;
           <label className="flex items-center gap-2"><input type="checkbox" checked={p.in_stock} onChange={(e) => set("in_stock", e.target.checked)} /> In stock</label>
         </div>
       </div>
-      <TagPicker label="Tags — fabric, weave, zari, occasion" hint="e.g. Pure Pattu + Dharmavaram + Pure Zari + Bridal. Buyers filter by these." value={p.tags} onChange={(t) => set("tags", t)} max={15} />
+      <TagPicker label="Tags — what kind of saree is it?" hint="Type a word and pick from the list. Example: Pure Pattu, Dharmavaram, Pure Zari, Bridal." photo={p.images[0] ?? null} value={p.tags} onChange={(t) => set("tags", t)} max={15} />
       <div>
         <p className="label">Colours</p>
         <div className="flex flex-wrap gap-1.5">

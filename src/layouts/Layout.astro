@@ -18,8 +18,10 @@ export interface Props {
   /** Full-height app layout (map, dashboards): no footer, body doesn't scroll. */
   app?: boolean;
   hideFooter?: boolean;
+  /** Seller area: no buyer navigation, only the seller's own tools. */
+  sellerMode?: boolean;
 }
-const { app = false, hideFooter = false, ...seo } = Astro.props;
+const { app = false, hideFooter = false, sellerMode = false, ...seo } = Astro.props;
 // Pages can pass their own mobile bottom bar (e.g. Call / WhatsApp on a shop); otherwise the tab bar shows.
 const ownBar = Astro.slots.has("bottombar");
 const tabs = [
@@ -36,6 +38,19 @@ const nav = [
   { href: "/requests", label: "Custom saree" },
   { href: "/sell", label: "Sell on Sarees Hub" },
 ];
+const sellerNav = [
+  { href: "/seller", label: "My dashboard", on: path === "/seller" && !Astro.url.searchParams.get("tab") || Astro.url.searchParams.get("tab") === "overview" },
+  { href: "/seller?tab=sarees", label: "My sarees", on: Astro.url.searchParams.get("tab") === "sarees" },
+  { href: "/seller/preview", label: "Preview my map", on: path.startsWith("/seller/preview") },
+  { href: "/seller?tab=advertise", label: "Advertise", on: Astro.url.searchParams.get("tab") === "advertise" },
+];
+const sellerTabs = [
+  { href: "/seller", label: "Home", on: sellerNav[0].on, icon: tabs[0].icon },
+  { href: "/seller?tab=sarees", label: "Sarees", on: sellerNav[1].on, icon: tabs[2].icon },
+  { href: "/seller/preview", label: "Map", on: sellerNav[2].on, icon: tabs[1].icon },
+  { href: "/seller?tab=advertise", label: "Advertise", on: sellerNav[3].on, icon: "M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1Zm14-3a5 5 0 0 1 0 8" },
+];
+const navItems = sellerMode ? sellerNav.map((n) => ({ ...n, active: n.on })) : nav.map((n) => ({ ...n, active: path.startsWith(n.href) }));
 const year = new Date().getFullYear();
 ---
 
@@ -65,25 +80,25 @@ const year = new Date().getFullYear();
     <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2">Skip to content</a>
     <header class="sticky top-0 z-50 border-b border-line bg-cream/90 text-ink backdrop-blur">
       <div class:list={["flex h-16 items-center gap-2 sm:gap-3", app ? "px-3 sm:px-5" : "container-x"]}>
-        <a href="/" aria-label="Sarees Hub home" class="shrink-0"><Logo /></a>
+        <a href={sellerMode ? "/seller" : "/"} aria-label="Sarees Hub home" class="shrink-0"><Logo /></a>
         <nav class="ml-4 hidden items-center gap-1 md:flex" aria-label="Main">
-          {nav.map((n) => (
+          {navItems.map((n) => (
             <a
               href={n.href}
               class:list={[
                 "rounded-full px-3.5 py-2 text-sm font-medium text-ink/70 hover:bg-sand hover:text-ink",
-                path.startsWith(n.href) && "bg-sand !text-green-800",
+                n.active && "bg-sand !text-green-800",
               ]}
-              aria-current={path.startsWith(n.href) ? "page" : undefined}
+              aria-current={n.active ? "page" : undefined}
             >
               {n.label}
             </a>
           ))}
         </nav>
-        <form action="/sarees" method="get" role="search" class="ml-auto hidden max-w-xs flex-1 lg:block">
+        {!sellerMode && <form action="/sarees" method="get" role="search" class="ml-auto hidden max-w-xs flex-1 lg:block">
           <label class="sr-only" for="hdr-q">Search sarees</label>
           <input id="hdr-q" name="q" type="search" placeholder="Search pure pattu, Kanchipuram…" class="input !rounded-full !bg-white/70 !py-2" />
-        </form>
+        </form>}
         <div class="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 lg:ml-2">
           <AccountMenu client:idle />
           <details class="relative md:hidden" id="nav-menu">
@@ -91,8 +106,8 @@ const year = new Date().getFullYear();
               <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
             </summary>
             <div class="card absolute right-0 z-[60] mt-2 w-56 p-1 text-ink">
-              {nav.map((n) => <a href={n.href} class="nav-menu-link block rounded-lg px-3 py-2 text-sm hover:bg-sand">{n.label}</a>)}
-              <a href="/seller/register" class="nav-menu-link block rounded-lg px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-sand">Register your shop</a>
+              {navItems.map((n) => <a href={n.href} class="nav-menu-link block rounded-lg px-3 py-2 text-sm hover:bg-sand">{n.label}</a>)}
+              {!sellerMode && <a href="/seller/register" class="nav-menu-link block rounded-lg px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-sand">Register your shop</a>}
             </div>
           </details>
           <script>
@@ -111,7 +126,7 @@ const year = new Date().getFullYear();
       <slot />
     </main>
 
-    {!app && !hideFooter && (
+    {!app && !hideFooter && !sellerMode && (
       <footer class="mt-10 border-t border-green-800 bg-green-800">
         <div class="container-x grid grid-cols-2 gap-x-4 gap-y-6 py-8 lg:grid-cols-4">
           <div class="col-span-2 lg:col-span-1">
@@ -179,9 +194,9 @@ const year = new Date().getFullYear();
       {ownBar ? (
         <div class="flex gap-2 px-3 py-2"><slot name="bottombar" /></div>
       ) : (
-        <nav aria-label="Main" class="grid h-16 grid-cols-5">
-          {tabs.map((t) => {
-            const on = t.match(path);
+        <nav aria-label="Main" class:list={["grid h-16", sellerMode ? "grid-cols-4" : "grid-cols-5"]}>
+          {(sellerMode ? sellerTabs : tabs).map((t) => {
+            const on = "on" in t ? t.on : t.match(path);
             return (
               <a href={t.href} aria-current={on ? "page" : undefined}
                  class:list={["flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium", on ? "text-green-600" : "text-muted"]}>

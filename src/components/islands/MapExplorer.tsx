@@ -27,7 +27,14 @@ function readUrl() {
   };
 }
 
-export default function MapExplorer() {
+type PreviewProps = {
+  /** Seller preview: show only this shop, centred on it, so a seller sees exactly what buyers see. */
+  previewShopId?: string;
+  previewCenter?: [number, number];
+};
+
+export default function MapExplorer({ previewShopId, previewCenter }: PreviewProps = {}) {
+  const preview = !!previewShopId;
   const mapEl = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const popupRef = useRef<Popup | null>(null);
@@ -53,8 +60,13 @@ export default function MapExplorer() {
 
   // Fetch active advertisement
   useEffect(() => {
+    if (preview) {
+      // Sellers see an empty ad slot that leads to the "Advertise" form, not the live ad.
+      setAd({ image_url: null, text: "Your ad here — tap to advertise", link: "/seller?tab=advertise" });
+      return;
+    }
     rpc<AdData>(supabase(), "get_active_ad").then(setAd).catch(() => {});
-  }, []);
+  }, [preview]);
 
   // Popular tags for the filter
   useEffect(() => {
@@ -87,10 +99,11 @@ export default function MapExplorer() {
         p_limit: 300,
       });
       if (id !== reqId.current) return;
+      if (previewShopId) res.items = res.items.filter((x) => x.id === previewShopId);
       setShops(res.items);
-      setTotal(res.total);
+      setTotal(previewShopId ? res.items.length : res.total);
       // Nothing in view (common in towns we don't cover yet): show the closest shops anywhere.
-      if (res.items.length === 0 && !filters.q) {
+      if (!previewShopId && res.items.length === 0 && !filters.q) {
         rpc<ShopCard[]>(supabase(), "nearest_shops", { p_lat: origin.lat, p_lng: origin.lng, p_kind: filters.kind || null, p_tag: filters.tag || null, p_limit: 5 })
           .then((n) => id === reqId.current && setNearest(n))
           .catch(() => {});
@@ -117,7 +130,7 @@ export default function MapExplorer() {
   // ── Keep the URL shareable ──────────────────────────────────────
   const syncUrl = useCallback(() => {
     const map = mapRef.current;
-    if (!map) return;
+    if (!map || previewShopId) return;
     const c = map.getCenter();
     const sp = new URLSearchParams();
     if (filters.q) sp.set("q", filters.q);
@@ -146,7 +159,10 @@ export default function MapExplorer() {
       mlRef.current = ml;
       let center: [number, number] = INDIA_CENTER;
       let zoom = 4.2;
-      if (init?.lat != null && init.lng != null) {
+      if (previewCenter) {
+        center = previewCenter;
+        zoom = 14;
+      } else if (init?.lat != null && init.lng != null) {
         center = [init.lng, init.lat];
         zoom = init.z ?? 12;
       } else {
@@ -286,7 +302,7 @@ export default function MapExplorer() {
       });
 
       // Start at the user's location when asked, or when they already allowed it before.
-      if (init?.near || (init?.lat == null && !localStorage.getItem(LAST_VIEW) && (await locationAlreadyAllowed()))) {
+      if (!previewCenter && (init?.near || (init?.lat == null && !localStorage.getItem(LAST_VIEW) && (await locationAlreadyAllowed())))) {
         locate(map, 12.5);
       }
     })();

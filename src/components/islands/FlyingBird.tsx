@@ -149,7 +149,7 @@ export default function FlyingBird({ ad }: { ad: AdData }) {
             <path d="M20 0 L6 9 M20 0 L34 9" stroke="#6b6052" strokeWidth="0.8" fill="none" />
           </svg>
           {ad.link ? (
-            <a href={ad.link} target="_blank" rel="noopener noreferrer sponsored" aria-label={ad.text ?? "Advertisement"} style={{ textDecoration: "none" }}>
+            <a href={ad.link} rel="sponsored noopener" aria-label={ad.text ?? "Advertisement"} style={{ textDecoration: "none" }}>
               {card}
             </a>
           ) : (

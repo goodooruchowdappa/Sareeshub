@@ -1,0 +1,7 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import SellerPreview from "../../components/islands/SellerPreview";
+---
+<Layout title="Map preview" noindex app sellerMode>
+  <SellerPreview client:only="react" />
+</Layout>

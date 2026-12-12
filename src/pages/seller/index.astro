@@ -2,6 +2,6 @@
 import Layout from "../../layouts/Layout.astro";
 import SellerApp from "../../components/islands/SellerApp";
 ---
-<Layout title="Seller dashboard" noindex hideFooter>
+<Layout title="Seller dashboard" noindex hideFooter sellerMode>
   <section class="container-x py-6"><SellerApp client:only="react" /></section>
 </Layout>
