@@ -531,7 +531,7 @@ with sync_playwright() as p:
         expect(ap.locator("text=Marked resolved")).to_be_visible()
     _()
 
-    @step("Admin lists a shop for launch; it shows 'Listed by Sarees Hub' and the owner gets it on sign-in")
+    @step("Admin lists a shop for launch; it shows 'Listed by SareesHub' and the owner gets it on sign-in")
     def _():
         ap.goto(APP + "/admin?tab=add")
         ap.fill("#add-owner", "venkat.sarees@example.com")
@@ -546,7 +546,7 @@ with sync_playwright() as p:
         expect(ap.locator("text=Shop listed")).to_be_visible(timeout=15000)
         shop = get(f"{MOCK}/rest/v1/rpc/search_shops", "POST", {"p_q": "Venkateswara Silk"})[1]["items"][0]
         page.goto(APP + f"/shops/{shop['slug']}?fresh=1")
-        expect(page.locator("text=Listed by Sarees Hub").first).to_be_visible()
+        expect(page.locator("text=Listed by SareesHub").first).to_be_visible()
         expect(page.get_by_role("button", name="Own this shop? Claim it — free")).to_be_visible()
         shot(page, "31-listed-by-us")
         owner = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)

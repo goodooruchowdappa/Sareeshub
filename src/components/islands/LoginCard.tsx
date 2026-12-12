@@ -24,7 +24,7 @@ export default function LoginCard() {
 
   return (
     <div className="card mx-auto max-w-md p-8 text-center">
-      <h1 className="text-3xl">Sign in to Sarees Hub</h1>
+      <h1 className="text-3xl">Sign in to SareesHub</h1>
       <p className="mt-2 text-sm text-muted">
         Use your Google account to review shops, save favourites, or register your shop. We never post anything on your behalf.
       </p>

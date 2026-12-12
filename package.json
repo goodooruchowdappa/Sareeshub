@@ -11,7 +11,6 @@
     "test:db": "vitest run tests/db",
     "test:e2e": "python3 tests/e2e/run.py",
     "db:setup-sql": "node scripts/build-setup-sql.mjs",
-    "assets": "node scripts/generate-assets.mjs",
     "build:app": "astro build --config astro.config.app.mjs && npx cap sync android",
     "open:android": "npx cap open android"
   },

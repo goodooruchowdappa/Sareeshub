@@ -80,7 +80,7 @@ export default function SellerApp() {
   if (me.shops.length === 0)
     return (
       <div className="card mx-auto max-w-lg p-8 text-center">
-        <h1 className="text-3xl">Start selling on Sarees Hub</h1>
+        <h1 className="text-3xl">Start selling on SareesHub</h1>
         <p className="mt-2 text-muted">Register your shop for free. Once approved, buyers nearby can find you on the map.</p>
         <a className="btn-primary mt-6" href="/seller/register">Register your shop</a>
       </div>
@@ -254,7 +254,7 @@ function Overview({ data, go }: { data: MyShop; go: (t: Tab) => void }) {
             <div className="mt-2 flex flex-wrap gap-2">
               <input readOnly value={url} className="input flex-1" onFocus={(e) => e.target.select()} aria-label="Shop link" />
               <CopyBtn text={url} />
-              <a className="btn-whatsapp" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(`Visit ${s.name} on Sarees Hub — see our sarees, timings and directions: ${url}`)}`}>Share on WhatsApp</a>
+              <a className="btn-whatsapp" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(`Visit ${s.name} on SareesHub — see our sarees, timings and directions: ${url}`)}`}>Share on WhatsApp</a>
             </div>
           </div>
         )}

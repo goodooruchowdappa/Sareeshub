@@ -2,18 +2,14 @@
 export interface Props { class?: string; withText?: boolean; dark?: boolean }
 const { class: cls = "", withText = true, dark = false } = Astro.props;
 ---
-<span class:list={["inline-flex items-center gap-1.5 min-[380px]:gap-2", cls]}>
-  <svg viewBox="0 0 40 40" class="h-8 w-8 shrink-0 min-[380px]:h-9 min-[380px]:w-9" aria-hidden="true">
-    <rect width="40" height="40" rx="11" fill="#2f4938" />
-    <path d="M11 30c2-9 6-16 13-20 1.8 4.5 3.2 11.5 2.6 20H11z" fill="#f9f5ee" />
-    <path d="M24 10c3.4 2.6 5.6 9.6 5.6 20h-3c.6-8.5-.8-15.5-2.6-20z" fill="#b0792a" />
-    <path d="M11 30h18.6" stroke="#b0792a" stroke-width="2.4" stroke-linecap="round" />
-    <circle cx="20" cy="20" r="1.6" fill="#2f4938" />
-  </svg>
+<span class:list={["inline-flex items-center gap-2", cls]}>
+  <span class:list={["grid shrink-0 place-items-center", dark ? "h-11 w-11 rounded-full bg-cream p-0.5" : "h-11 w-11 min-[380px]:h-[52px] min-[380px]:w-[52px]"]}>
+    <img src="/brand/logo-mark.png" alt="" width="88" height="88" class="h-full w-full object-contain" decoding="async" />
+  </span>
   {withText && (
     <span class="leading-none">
-      <span class:list={["block whitespace-nowrap font-display text-[1.1rem] font-semibold min-[380px]:text-[1.25rem]", dark ? "text-white" : "text-green-800"]}>Sarees Hub</span>
-      <span class:list={["hidden whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.18em] min-[440px]:block", dark ? "text-gold-300" : "text-green-600"]}>shops · weavers · sarees</span>
+      <span class:list={["block whitespace-nowrap font-display text-[1.05rem] font-semibold uppercase tracking-[0.1em] min-[380px]:text-[1.2rem]", dark ? "text-white" : "text-green-800"]}>Sarees<span class:list={[dark ? "text-gold-300" : "text-gold-600"]}>Hub</span></span>
+      <span class:list={["mt-1 hidden whitespace-nowrap text-[9.5px] font-semibold uppercase tracking-[0.16em] min-[440px]:block", dark ? "text-gold-300" : "text-green-600"]}>Direct from weavers</span>
     </span>
   )}
 </span>

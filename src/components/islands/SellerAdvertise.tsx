@@ -58,7 +58,7 @@ export default function SellerAdvertise({ shopId, flash }: { shopId: string; fla
         <div>
           <label className="label" htmlFor="ad-l">Where should it go when tapped? *</label>
           <input id="ad-l" className="input !py-3 text-base" required inputMode="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://sareeshub.in/shops/your-shop" />
-          <p className="mt-1 text-xs text-muted">Tip: use your Sarees Hub shop page, or a WhatsApp link like https://wa.me/91XXXXXXXXXX</p>
+          <p className="mt-1 text-xs text-muted">Tip: use your SareesHub shop page, or a WhatsApp link like https://wa.me/91XXXXXXXXXX</p>
         </div>
         {err && <p className="rounded-xl bg-brand-50 p-3 text-sm text-brand-800">{err}</p>}
         <button className="btn-primary w-full !py-3 text-base" disabled={busy}>{busy ? "Sending…" : "Send for approval"}</button>

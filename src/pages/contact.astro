@@ -3,7 +3,7 @@ export const prerender = true;
 import Prose from "../layouts/Prose.astro";
 import { PUBLIC_BUSINESS_ADDRESS, PUBLIC_BUSINESS_NAME, PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_PHONE } from "astro:env/client";
 ---
-<Prose title="Contact us" description="Get in touch with the Sarees Hub team for listing help, payments or to report a listing." path="/contact">
+<Prose title="Contact us" description="Get in touch with the SareesHub team for listing help, payments or to report a listing." path="/contact">
   <p>We usually reply within one working day.</p>
   <ul>
     <li>Email: <a id="mail" href={`mailto:${PUBLIC_CONTACT_EMAIL}`}>{PUBLIC_CONTACT_EMAIL}</a></li>

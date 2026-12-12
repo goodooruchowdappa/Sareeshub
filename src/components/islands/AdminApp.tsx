@@ -805,7 +805,7 @@ function AddShopPanel({ onCreated }: { onCreated: (id: string, msg: string) => v
         <h1 className="text-2xl">Add a shop</h1>
         <p className="text-sm text-muted">
           For launch: list shops and weavers you've visited or called, so buyers find a full map from day one.
-          It goes live as “Listed by Sarees Hub”. When the owner signs in with the Google email below (or claims it from the shop page and you verify), it moves to their dashboard.
+          It goes live as “Listed by SareesHub”. When the owner signs in with the Google email below (or claims it from the shop page and you verify), it moves to their dashboard.
         </p>
       </div>
       <div className="card p-4">
@@ -968,8 +968,8 @@ const AUDIENCES: [string, string][] = [
   ["plan", "Sellers on a plan…"],
 ];
 const TEMPLATES: { label: string; audience: string; title: string; body: string; link: string }[] = [
-  { label: "Welcome", audience: "user", title: "Welcome to Sarees Hub", body: "Thank you for joining. Find saree shops and weavers near you, or send a custom saree request.", link: "/" },
-  { label: "Offer: upgrade plan", audience: "plan", title: "Special offer on Sarees Hub plans", body: "Upgrade this week and get more reach, more sarees and buyer requests near you.", link: "/seller?tab=plan" },
+  { label: "Welcome", audience: "user", title: "Welcome to SareesHub", body: "Thank you for joining. Find saree shops and weavers near you, or send a custom saree request.", link: "/" },
+  { label: "Offer: upgrade plan", audience: "plan", title: "Special offer on SareesHub plans", body: "Upgrade this week and get more reach, more sarees and buyer requests near you.", link: "/seller?tab=plan" },
   { label: "Finish your listing", audience: "pending_sellers", title: "Complete your shop listing", body: "Add timings and at least 3 sarees so your shop is ready to go live.", link: "/seller" },
   { label: "Unlock custom requests", audience: "plan", title: "Buyers near you are asking for sarees", body: "Choose a plan that includes custom requests to see and reply to them.", link: "/seller?tab=plan" },
 ];

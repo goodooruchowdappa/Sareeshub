@@ -34,12 +34,12 @@ export const POST: APIRoute = async ({ request }) => {
       from: EMAIL_FROM,
       to: [m.email],
       subject: m.title,
-      text: `${m.title}\n\n${m.body ?? ""}\n\nOpen: ${url}\n\n— Sarees Hub`,
+      text: `${m.title}\n\n${m.body ?? ""}\n\nOpen: ${url}\n\n— SareesHub`,
       html: `<div style="font-family:system-ui,sans-serif;max-width:520px;margin:auto;color:#18130e">
         <p style="font-size:18px;font-weight:600">${esc(m.title)}</p>
         ${m.body ? `<p>${esc(m.body)}</p>` : ""}
-        <p><a href="${esc(url)}" style="display:inline-block;background:#2f4938;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none">Open Sarees Hub</a></p>
-        <p style="color:#655c52;font-size:12px">You get this because you have a Sarees Hub account. Sign in to manage alerts.</p></div>`,
+        <p><a href="${esc(url)}" style="display:inline-block;background:#2f4938;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none">Open SareesHub</a></p>
+        <p style="color:#655c52;font-size:12px">You get this because you have a SareesHub account. Sign in to manage alerts.</p></div>`,
     };
   });
   try {
