@@ -168,7 +168,7 @@ const year = new Date().getFullYear();
         <div class="border-t border-green-700">
           <div class="container-x flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
             <p class="text-xs text-white/50">© {year} SareesHub. Map data © OpenStreetMap contributors.</p>
-            <div class="flex items-center gap-3">
+            <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
               {/* WhatsApp Channel */}
               <a href="https://whatsapp.com/channel/0029Vb6k9669WtC9rNabhC3J" target="_blank" rel="noopener noreferrer"
                  aria-label="Follow SareesHub on WhatsApp"
@@ -187,7 +187,7 @@ const year = new Date().getFullYear();
                 </svg>
                 Instagram
               </a>
-              <a class="text-xs text-white/50 hover:text-white hover:underline" href={`mailto:${PUBLIC_CONTACT_EMAIL}`}>{PUBLIC_CONTACT_EMAIL}</a>
+              <a class="min-w-0 max-w-full break-all text-xs text-white/50 hover:text-white hover:underline" href={`mailto:${PUBLIC_CONTACT_EMAIL}`}>{PUBLIC_CONTACT_EMAIL}</a>
             </div>
           </div>
         </div>
