@@ -443,7 +443,7 @@ function ProductEditor({ shopId, initial, onCancel, onSaved }: { shopId: string;
           <label className="flex items-center gap-2"><input type="checkbox" checked={p.in_stock} onChange={(e) => set("in_stock", e.target.checked)} /> In stock</label>
         </div>
       </div>
-      <TagPicker label="Tags — what kind of saree is it?" hint="Type a word and pick from the list. Example: Pure Pattu, Dharmavaram, Pure Zari, Bridal." photo={p.images[0] ?? null} value={p.tags} onChange={(t) => set("tags", t)} max={15} />
+      <TagPicker label="Tags — what kind of saree is it?" hint="Type a word and pick from the list. Example: Pure Pattu, Dharmavaram, Pure Zari, Bridal." value={p.tags} onChange={(t) => set("tags", t)} max={15} />
       <div>
         <p className="label">Colours</p>
         <div className="flex flex-wrap gap-1.5">

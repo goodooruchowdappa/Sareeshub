@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { rpc, supabase } from "../../lib/supabase";
-import { api } from "../../lib/checkout";
 import { TAG_CATEGORIES, categoryLabel } from "../../lib/config";
 import type { TagRef } from "../../lib/types";
 
@@ -15,12 +14,10 @@ type Props = {
   hint?: string;
   /** Limit which categories are offered (e.g. shops don't need "occasion"). */
   categories?: string[];
-  /** Storage path of the first saree photo. When set, a "Suggest from photo" button appears. */
-  photo?: string | null;
 };
 
 /** Search-as-you-type tag box: type a word, pick from the list. No giant wall of tags. */
-export default function TagPicker({ value, onChange, max, label, hint, categories, photo }: Props) {
+export default function TagPicker({ value, onChange, max, label, hint, categories }: Props) {
   const [all, setAll] = useState<TagRef[]>([]);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -28,8 +25,6 @@ export default function TagPicker({ value, onChange, max, label, hint, categorie
   const [newCat, setNewCat] = useState("fabric");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [sugBusy, setSugBusy] = useState(false);
-  const [sug, setSug] = useState<TagRef[]>([]);
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -85,23 +80,6 @@ export default function TagPicker({ value, onChange, max, label, hint, categorie
     }
   }
 
-  async function suggest() {
-    if (!photo) return;
-    setSugBusy(true);
-    setErr(null);
-    try {
-      const r = await api<{ tags: string[] }>("/api/suggest-tags", { image: photo });
-      const byName = new Map(all.map((t) => [t.name.toLowerCase(), t]));
-      const found = r.tags.map((n) => byName.get(n.toLowerCase())).filter((t): t is TagRef => !!t && !chosen.has(t.id));
-      setSug(found);
-      if (found.length === 0) setErr("No new suggestions for this photo. Search for tags above.");
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "Couldn't get suggestions.");
-    } finally {
-      setSugBusy(false);
-    }
-  }
-
   function onKey(e: React.KeyboardEvent) {
     const n = results.length;
     if (e.key === "ArrowDown") {
@@ -124,29 +102,8 @@ export default function TagPicker({ value, onChange, max, label, hint, categorie
         <p className="label !mb-0">
           {label} <span className="normal-case tracking-normal text-muted">({value.length}/{max})</span>
         </p>
-        {photo && (
-          <button type="button" className="btn-outline !px-3 !py-1.5 !text-xs" onClick={suggest} disabled={sugBusy}>
-            {sugBusy ? "Looking at your photo…" : "✨ Suggest 5 tags from photo"}
-          </button>
-        )}
       </div>
       {hint && <p className="mb-2 mt-0.5 text-xs text-muted">{hint}</p>}
-
-      {sug.length > 0 && (
-        <div className="mb-2 rounded-xl bg-gold-100/60 p-2.5">
-          <p className="text-xs font-semibold text-gold-700">Suggested from your photo — tap to add</p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {sug.map((t) => (
-              <button type="button" key={t.id} className="chip" onClick={() => { add(t); setSug((s) => s.filter((x) => x.id !== t.id)); }}>
-                + {t.name}
-              </button>
-            ))}
-            <button type="button" className="chip chip-active" onClick={() => { sug.slice(0, max - value.length).forEach((t) => chosen.add(t.id)); onChange([...value, ...sug.slice(0, max - value.length)]); setSug([]); }}>
-              Add all
-            </button>
-          </div>
-        </div>
-      )}
 
       {value.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-1.5">
