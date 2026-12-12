@@ -3,6 +3,8 @@ export const SITE = {
   tagline: "Find saree shops, weavers & sarees near you",
   description:
     "Discover saree shops, handloom weavers, wholesalers and showrooms on a map. Browse pure pattu, semi pattu, Kanchipuram, Banarasi and more — then call, WhatsApp or get directions.",
+  keywords:
+    "saree shops near me, buy sarees online, pattu sarees, Kanchipuram silk sarees, Banarasi sarees, handloom sarees, Dharmavaram sarees, Pochampally ikat, saree weavers directly, wholesale sarees, bridal sarees, saree showroom, Sarees Hub",
   locale: "en_IN",
   themeColor: "#2f4938",
 };
