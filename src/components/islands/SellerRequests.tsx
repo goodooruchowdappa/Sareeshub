@@ -45,6 +45,30 @@ export default function SellerRequests({ shopId, goPlan, flash }: { shopId: stri
   const st = d.status;
   const left = st.quota == null ? null : Math.max(st.quota - st.used, 0);
 
+  if (st.quota === 0)
+    return (
+      <div className="relative overflow-hidden rounded-2xl">
+        <ul className="pointer-events-none select-none space-y-3 blur-[3px]" aria-hidden>
+          {[["Red Kanchipuram pattu with temple border", "₹15,000 – ₹25,000", "Hyderabad · 4.2 km"], ["Soft silk saree for a wedding", "₹6,000 – ₹10,000", "Anantapur · 11 km"], ["Pochampally ikat, 3 pieces", "₹3,000 – ₹5,000", "Dharmavaram · 2 km"]].map(([t, b, c]) => (
+            <li key={t} className="card flex gap-3 p-4">
+              <div className="h-20 w-16 shrink-0 rounded-lg bg-sand" />
+              <div><p className="text-xs text-muted">Just now · {c}</p><p className="font-semibold">{t}</p><p className="text-sm">{b}</p></div>
+            </li>
+          ))}
+        </ul>
+        <div className="absolute inset-0 grid place-items-center bg-cream/70 p-4">
+          <div className="max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl ring-1 ring-line">
+            <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-gold-100 text-gold-700">
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+            </div>
+            <h3 className="mt-3 text-xl">Custom requests are locked</h3>
+            <p className="mt-1.5 text-sm text-muted">Buyers near you are asking for sarees. The {st.plan_name} plan doesn't include these. Choose a plan to see and reply to them.</p>
+            <button className="btn-gold mt-4 w-full !py-3" onClick={goPlan}>See plans to unlock</button>
+          </div>
+        </div>
+      </div>
+    );
+
   if (!st.shop_approved)
     return <p className="rounded-xl bg-zari-100 p-4 text-sm text-zari-700">Custom requests from buyers appear here once your shop is approved.</p>;
 

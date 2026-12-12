@@ -91,7 +91,7 @@ export default function SellerApp() {
   const s = data.shop;
   const tabs: [Tab, string][] = [
     ["overview", "Overview"],
-    ["requests", "Custom requests"],
+    ["requests", data?.plan?.lead_quota === 0 ? "🔒 Custom requests" : "Custom requests"],
     ["sarees", `Sarees (${data.usage.products})`],
     ["details", "Shop details"],
     ["reviews", `Reviews (${data.reviews.length})`],
