@@ -1,4 +1,5 @@
 ---
+import { iconSvg } from "../../lib/icons";
 import Layout from "../../layouts/Layout.astro";
 import { load } from "../../lib/server";
 import type { Plan } from "../../lib/types";
@@ -31,12 +32,12 @@ const faq = [
       </div>
       <ol class="grid gap-3 sm:grid-cols-2">
         {[
-          ["📸", "Share what you want", "Reference photos, fabric & weave tags, colours, budget and date."],
-          ["📍", "Sent to sellers nearby", "Only verified shops within your distance whose plan includes requests."],
-          ["💬", "Get photo replies", "Sellers send matching sarees with price and ready-by days."],
-          ["🤝", "Pick & buy directly", "Shortlist, then call or WhatsApp the seller you like."],
+          ["camera", "Share what you want", "Reference photos, fabric & weave tags, colours, budget and date."],
+          ["pin", "Sent to sellers nearby", "Only verified shops within your distance whose plan includes requests."],
+          ["chat", "Get photo replies", "Sellers send matching sarees with price and ready-by days."],
+          ["handshake", "Pick & buy directly", "Shortlist, then call or WhatsApp the seller you like."],
         ].map(([i, t, d]) => (
-          <li class="rounded-2xl bg-white/5 p-4 ring-1 ring-white/10"><span class="text-2xl">{i}</span><p class="mt-1 font-semibold">{t}</p><p class="text-sm text-white/70">{d}</p></li>
+          <li class="rounded-2xl bg-white/5 p-4 ring-1 ring-white/10"><span class="grid h-10 w-10 place-items-center rounded-xl mb-2 bg-white/10 text-gold-300" set:html={iconSvg(i)}></span><p class="mt-1 font-semibold">{t}</p><p class="text-sm text-white/70">{d}</p></li>
         ))}
       </ol>
     </div>
