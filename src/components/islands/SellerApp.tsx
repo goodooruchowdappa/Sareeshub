@@ -418,7 +418,7 @@ function ProductEditor({ shopId, initial, onCancel, onSaved }: { shopId: string;
       </div>
       <ImageUploader label="Photos" hint="Full saree first, then pallu, border and blouse. Natural daylight works best." value={p.images} onChange={(v) => set("images", v)} max={6} folder="sarees" />
       <div>
-        <label className="label" htmlFor="p-title">Title *</label>
+        <label className="label" htmlFor="p-title">Saree name *</label>
         <input id="p-title" className="input" required minLength={3} maxLength={140} value={p.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. Maroon pure pattu Dharmavaram with gold zari border" />
       </div>
       <div className="grid gap-4 sm:grid-cols-4">
@@ -427,7 +427,7 @@ function ProductEditor({ shopId, initial, onCancel, onSaved }: { shopId: string;
           <input id="p-price" className="input" inputMode="numeric" value={p.price_inr ?? ""} onChange={(e) => set("price_inr", e.target.value ? Number(e.target.value.replace(/\D/g, "")) : null)} placeholder="Leave empty for price on request" />
         </div>
         <div>
-          <label className="label" htmlFor="p-mrp">MRP (₹, optional)</label>
+          <label className="label" htmlFor="p-mrp">Old price (₹, optional)</label>
           <input id="p-mrp" className="input" inputMode="numeric" value={p.mrp_inr ?? ""} onChange={(e) => set("mrp_inr", e.target.value ? Number(e.target.value.replace(/\D/g, "")) : null)} />
         </div>
         <div>

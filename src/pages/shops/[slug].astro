@@ -170,6 +170,7 @@ const totalReviews = s ? Object.values(d.rating_breakdown ?? {}).reduce((a, b) =
         </a>
         <FavoriteButton client:load shopId={s.id} />
         <button type="button" class="btn-outline" data-share={url} data-share-title={s.name}>Share</button>
+        <a class="btn-outline" target="_blank" rel="noopener noreferrer" href={`https://wa.me/?text=${encodeURIComponent(`${s.name}, ${s.city} on Sarees Hub: ${url}`)}`}>Share on WhatsApp</a>
       </div>
 
       {s.description && (
