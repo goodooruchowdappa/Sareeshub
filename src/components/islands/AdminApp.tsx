@@ -484,6 +484,153 @@ function GoogleReviewsImport({ shopId, onChanged }: { shopId: string; onChanged:
   );
 }
 
+const SHEET_ALIASES: Record<string, string[]> = {
+  shop: ["shop", "shop name", "shop_name", "shop slug", "slug", "phone", "shop phone", "business"],
+  author: ["author", "name", "reviewer", "reviewer name", "customer", "user"],
+  rating: ["rating", "stars", "star", "score"],
+  comment: ["review", "comment", "text", "review text", "feedback"],
+  date: ["date", "review date", "posted", "created"],
+};
+type SheetRow = { row: number; shop: string; author: string; rating: string; comment: string; date: string };
+
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let cur: string[] = [], f = "", q = false;
+  const delim = (text.split("\n", 1)[0].match(/\t/g)?.length ?? 0) > (text.split("\n", 1)[0].match(/,/g)?.length ?? 0) ? "\t" : ",";
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"' && text[i + 1] === '"') { f += '"'; i++; }
+      else if (c === '"') q = false;
+      else f += c;
+    } else if (c === '"') q = true;
+    else if (c === delim) { cur.push(f); f = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      cur.push(f); f = "";
+      if (cur.some((x) => x.trim())) rows.push(cur);
+      cur = [];
+    } else f += c;
+  }
+  cur.push(f);
+  if (cur.some((x) => x.trim())) rows.push(cur);
+  return rows;
+}
+
+function sheetToRows(grid: unknown[][]): { rows: SheetRow[]; missing: string[] } {
+  const head = (grid[0] ?? []).map((h) => String(h ?? "").trim().toLowerCase());
+  const idx: Record<string, number> = {};
+  for (const [k, names] of Object.entries(SHEET_ALIASES)) idx[k] = head.findIndex((h) => names.includes(h));
+  const missing = ["shop", "author", "rating"].filter((k) => idx[k] < 0);
+  const cell = (r: unknown[], k: string) => {
+    const v = idx[k] >= 0 ? r[idx[k]] : "";
+    if (v instanceof Date) return v.toISOString().slice(0, 10);
+    return String(v ?? "").trim();
+  };
+  const rows = grid.slice(1).map((r, i) => ({ row: i + 2, shop: cell(r, "shop"), author: cell(r, "author"), rating: cell(r, "rating"), comment: cell(r, "comment"), date: cell(r, "date") }))
+    .filter((r) => r.shop || r.author || r.rating || r.comment);
+  return { rows, missing };
+}
+
+function ReviewsSheetImport({ flash, onDone }: { flash: (m: string) => void; onDone: () => void }) {
+  const [rows, setRows] = useState<SheetRow[] | null>(null);
+  const [fileName, setFileName] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ imported: number; duplicates: number; errors: { row: number; reason: string }[] } | null>(null);
+
+  async function pick(f: File | undefined) {
+    setRows(null); setResult(null); setProblem(null);
+    if (!f) return;
+    setFileName(f.name);
+    try {
+      let grid: unknown[][];
+      if (/\.xlsx$/i.test(f.name)) {
+        const { readSheet } = await import("read-excel-file/browser");
+        grid = (await readSheet(f)) as unknown[][];
+      } else grid = parseCsv(await f.text());
+      const r = sheetToRows(grid);
+      if (r.missing.length) setProblem(`Column(s) not found: ${r.missing.join(", ")}. The first row must be the headings: shop, author, rating, review, date.`);
+      else if (r.rows.length === 0) setProblem("No review rows found in this file.");
+      else if (r.rows.length > 5000) setProblem("Too many rows — split the file into parts of 5000 or fewer.");
+      else setRows(r.rows);
+    } catch {
+      setProblem("Could not read this file. Use .xlsx or .csv (in Google Sheets: File → Download → CSV).");
+    }
+  }
+
+  async function run() {
+    if (!rows) return;
+    setBusy(true);
+    const total = { imported: 0, duplicates: 0, errors: [] as { row: number; reason: string }[] };
+    try {
+      for (let i = 0; i < rows.length; i += 500) {
+        const r = await call<typeof total>("admin_import_reviews_bulk", { p_items: rows.slice(i, i + 500) });
+        total.imported += r.imported; total.duplicates += r.duplicates; total.errors.push(...r.errors);
+      }
+      setResult(total);
+      flash(`${total.imported} review(s) imported`);
+      onDone();
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "Import failed — nothing after this point was saved.");
+      setResult(total);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function template() {
+    const csv = "shop,author,rating,review,date\nsri-venkateswara-pattu-weavers,Lakshmi R,5,Beautiful pattu collection and fair prices,2025-11-02\nKasavu Handloom Store,Ravi Kumar,4,Good service,\n9876543210,Meena S,5,,2025-09-15\n";
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.download = "reviews-template.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  return (
+    <details className="card mt-4 p-4 text-sm">
+      <summary className="cursor-pointer font-semibold">Import Google reviews from a sheet (many shops at once)</summary>
+      <p className="mt-2 text-xs text-muted">
+        Upload an Excel (.xlsx) or CSV file. First row = headings: <code>shop, author, rating, review, date</code>. "shop" can be the shop's page slug, its exact name, or its phone number. Review and date are optional.
+        Imported reviews are labelled "Google" and sellers are not notified.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <input type="file" accept=".xlsx,.csv,.tsv,text/csv" onChange={(e) => pick(e.target.files?.[0])} aria-label="Reviews file" className="text-xs" />
+        <a className="text-xs underline" href="/templates/SareesHub-reviews-template.xlsx" download>Download Excel template</a><button type="button" className="btn-ghost !py-1 text-xs underline" onClick={template}>CSV template</button>
+      </div>
+      {problem && <p className="mt-2 text-sm text-brand-700">{problem}</p>}
+      {rows && !result && (
+        <div className="mt-3">
+          <p className="text-xs text-muted">{fileName}: {rows.length} review row(s) found. Preview:</p>
+          <div className="mt-1 max-h-48 overflow-auto rounded-lg border border-line">
+            <table className="w-full text-xs">
+              <thead className="bg-sand text-left"><tr><th className="p-1.5">Shop</th><th className="p-1.5">Author</th><th className="p-1.5">★</th><th className="p-1.5">Review</th><th className="p-1.5">Date</th></tr></thead>
+              <tbody>
+                {rows.slice(0, 8).map((r) => (
+                  <tr key={r.row} className="border-t border-line"><td className="p-1.5">{r.shop}</td><td className="p-1.5">{r.author}</td><td className="p-1.5">{r.rating}</td><td className="max-w-[16rem] truncate p-1.5">{r.comment}</td><td className="p-1.5">{r.date}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <button type="button" className="btn-primary mt-3" disabled={busy} onClick={run}>{busy ? "Importing…" : `Import ${rows.length} review(s)`}</button>
+        </div>
+      )}
+      {result && (
+        <div className="mt-3 rounded-xl bg-sand p-3">
+          <p className="font-semibold">{result.imported} imported · {result.duplicates} already there · {result.errors.length} problem row(s)</p>
+          {result.errors.length > 0 && (
+            <ul className="mt-1 max-h-40 list-disc space-y-0.5 overflow-auto pl-5 text-xs">
+              {result.errors.slice(0, 100).map((e, i) => <li key={i}>Row {e.row}: {e.reason}</li>)}
+            </ul>
+          )}
+          <p className="mt-1 text-xs text-muted">Fix the problem rows in your file and upload again — rows already imported are skipped automatically.</p>
+        </div>
+      )}
+    </details>
+  );
+}
+
 function ReviewsPanel({ flash }: { flash: (m: string) => void }) {
   const [hidden, setHidden] = useState<"" | "true" | "false">("");
   const [q, setQ] = useState("");
@@ -497,6 +644,7 @@ function ReviewsPanel({ flash }: { flash: (m: string) => void }) {
     <div>
       <h1 className="text-2xl">Reviews</h1>
       <p className="text-sm text-muted">Reviews go live immediately. Hide fake or abusive ones — the shop rating updates automatically.</p>
+      <ReviewsSheetImport flash={flash} onDone={() => load()} />
       <div className="mt-3 flex flex-wrap gap-2">
         <input className="input max-w-xs" placeholder="Search text or shop" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input !w-auto" value={hidden} onChange={(e) => setHidden(e.target.value as typeof hidden)}>
