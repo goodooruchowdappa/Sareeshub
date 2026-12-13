@@ -68,6 +68,7 @@ export type ShopDetail = {
     created_at: string;
     author: string;
     avatar: string | null;
+    source?: string;
     seller_reply: string | null;
     replied_at: string | null;
   }[];

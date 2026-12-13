@@ -150,7 +150,7 @@ const totalReviews = s ? Object.values(d.rating_breakdown ?? {}).reduce((a, b) =
       <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
         <Stars rating={s.rating_avg} count={s.rating_count} size="md" />
         <span class="text-muted">{placeLine(s)}</span>
-        {s.established_year && <span class="text-muted">Since {s.established_year}</span>}
+        {s.established_year && <span class="rounded-full bg-sand px-2.5 py-0.5 text-xs font-semibold text-green-800">Since {s.established_year}{new Date().getFullYear() - s.established_year >= 2 ? ` · ${new Date().getFullYear() - s.established_year} years` : ""}</span>}
       </div>
 
       <div class="mt-5 flex flex-wrap gap-2" data-shop-actions data-shop-id={s.id}>
@@ -231,7 +231,7 @@ const totalReviews = s ? Object.values(d.rating_breakdown ?? {}).reduce((a, b) =
                   <div class="flex items-center gap-3">
                     {r.avatar ? <img src={r.avatar} alt="" class="h-9 w-9 rounded-full object-cover" loading="lazy" referrerpolicy="no-referrer" /> : <span class="grid h-9 w-9 place-items-center rounded-full bg-green-100 font-bold text-green-800">{r.author.slice(0, 1)}</span>}
                     <div>
-                      <p class="text-sm font-semibold">{r.author}</p>
+                      <p class="text-sm font-semibold">{r.author}{r.source === "google" && <span class="ml-2 inline-flex items-center gap-1 rounded-full bg-sand px-2 py-0.5 align-middle text-[10px] font-semibold text-muted"><svg viewBox="0 0 24 24" class="h-3 w-3" aria-hidden="true"><path fill="#4285F4" d="M23 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.4z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0 0 12 23.5z"/><path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4l3.8-3z"/><path fill="#EA4335" d="M12 5.4c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3C6.5 7.4 9 5.4 12 5.4z"/></svg>Google review</span>}</p>
                       <div class="flex items-center gap-2"><Stars rating={r.rating} /><span class="text-xs text-muted">{dateIN(r.created_at)}</span></div>
                     </div>
                   </div>

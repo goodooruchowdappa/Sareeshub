@@ -369,6 +369,8 @@ function ShopDrawer({ id, onClose, onChanged }: { id: string; onClose: () => voi
               </div>
             </div>
 
+            <GoogleReviewsImport shopId={s.id} onChanged={onChanged} />
+
             {d.products.length > 0 && (
               <div>
                 <p className="text-sm font-semibold">Sarees ({d.products.length})</p>
@@ -387,10 +389,105 @@ function ShopDrawer({ id, onClose, onChanged }: { id: string; onClose: () => voi
   );
 }
 
+type GRow = { author: string; rating: number; comment: string; date: string };
+
+function parseGoogleLines(text: string): { rows: GRow[]; bad: number } {
+  const rows: GRow[] = [];
+  let bad = 0;
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    const [author, rating, comment, date] = line.split("|").map((x) => x.trim());
+    const r = Number(rating);
+    if (!author || author.length < 2 || !(r >= 1 && r <= 5) || (date && Number.isNaN(Date.parse(date)))) { bad++; continue; }
+    rows.push({ author, rating: Math.round(r), comment: comment ?? "", date: date ?? "" });
+  }
+  return { rows, bad };
+}
+
+function GoogleReviewsImport({ shopId, onChanged }: { shopId: string; onChanged: (m: string) => void }) {
+  const [list, setList] = useState<{ id: string; author: string; rating: number; comment: string | null; created_at: string }[]>([]);
+  const [one, setOne] = useState({ author: "", rating: 5, comment: "", date: "" });
+  const [bulk, setBulk] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const load = useCallback(() => call<typeof list>("admin_shop_google_reviews", { p_shop: shopId }).then(setList).catch(() => setList([])), [shopId]);
+  useEffect(() => { load(); }, [load]);
+  const parsed = parseGoogleLines(bulk);
+
+  async function send(rows: GRow[]) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await call<{ imported: number; skipped: number }>("admin_import_reviews", { p_shop: shopId, p_items: rows });
+      setMsg(`${r.imported} added${r.skipped ? `, ${r.skipped} skipped (duplicate or invalid)` : ""}.`);
+      onChanged(`${r.imported} Google review(s) added`);
+      setBulk("");
+      setOne({ author: "", rating: 5, comment: "", date: "" });
+      load();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Could not import.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card space-y-3 p-4 text-sm">
+      <div>
+        <p className="font-semibold">Google reviews for this shop</p>
+        <p className="text-xs text-muted">Copy the shop's reviews from its Google Maps page and add them here. They show on the shop page with a "Google" label and count towards the rating. Sellers are not notified.</p>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-[1fr_90px_140px]">
+        <input className="input" placeholder="Reviewer name" maxLength={80} value={one.author} onChange={(e) => setOne({ ...one, author: e.target.value })} aria-label="Reviewer name" />
+        <select className="input" value={one.rating} onChange={(e) => setOne({ ...one, rating: Number(e.target.value) })} aria-label="Stars">
+          {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} ★</option>)}
+        </select>
+        <input className="input" type="date" value={one.date} onChange={(e) => setOne({ ...one, date: e.target.value })} aria-label="Review date (optional)" />
+        <textarea className="input min-h-16 sm:col-span-3" maxLength={1000} placeholder="Review text (optional)" value={one.comment} onChange={(e) => setOne({ ...one, comment: e.target.value })} />
+      </div>
+      <button className="btn-outline" disabled={busy || one.author.trim().length < 2} onClick={() => send([one])}>Add this review</button>
+
+      <details className="rounded-xl border border-line px-3 py-2">
+        <summary className="cursor-pointer font-semibold">Paste many at once</summary>
+        <p className="mt-2 text-xs text-muted">One review per line: <code>Name | stars | review text | date (optional, YYYY-MM-DD)</code></p>
+        <textarea className="input mt-2 min-h-32 font-mono text-xs" value={bulk} onChange={(e) => setBulk(e.target.value)}
+          placeholder={"Lakshmi R | 5 | Beautiful pattu collection, fair prices | 2025-11-02\nRavi Kumar | 4 | Good service"} />
+        <div className="mt-2 flex items-center gap-3">
+          <button className="btn-primary !py-1.5" disabled={busy || parsed.rows.length === 0} onClick={() => send(parsed.rows)}>Import {parsed.rows.length || ""} review(s)</button>
+          {parsed.bad > 0 && <span className="text-xs text-brand-700">{parsed.bad} line(s) can't be read and will be ignored</span>}
+        </div>
+      </details>
+      {msg && <p className="text-sm text-brand-700">{msg}</p>}
+
+      {list.length > 0 && (
+        <div>
+          <p className="font-semibold">Imported ({list.length})</p>
+          <ul className="mt-1 max-h-60 space-y-1 overflow-y-auto">
+            {list.map((r) => (
+              <li key={r.id} className="flex items-start justify-between gap-2 rounded-lg bg-sand px-3 py-2">
+                <div className="min-w-0">
+                  <p><strong>{r.author}</strong> <span className="text-zari-600">{"★".repeat(r.rating)}</span> <span className="text-xs text-muted">{dateIN(r.created_at)}</span></p>
+                  {r.comment && <p className="line-clamp-2 text-xs text-muted">{r.comment}</p>}
+                </div>
+                <button className="shrink-0 text-xs text-brand-700 underline" onClick={async () => {
+                  if (!confirm("Delete this imported review?")) return;
+                  await call("admin_delete_imported_review", { p_review: r.id });
+                  onChanged("Review deleted");
+                  load();
+                }}>Delete</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ReviewsPanel({ flash }: { flash: (m: string) => void }) {
   const [hidden, setHidden] = useState<"" | "true" | "false">("");
   const [q, setQ] = useState("");
-  const [res, setRes] = useState<{ total: number; items: { id: string; rating: number; comment: string | null; hidden: boolean; hidden_reason: string | null; created_at: string; shop_name: string; shop_slug: string; author: string; email: string; seller_reply: string | null }[] } | null>(null);
+  const [res, setRes] = useState<{ total: number; items: { id: string; rating: number; comment: string | null; hidden: boolean; hidden_reason: string | null; created_at: string; shop_name: string; shop_slug: string; author: string; email: string; seller_reply: string | null; source?: string }[] } | null>(null);
   const load = useCallback(() => call<typeof res>("admin_reviews", { p_hidden: hidden === "" ? null : hidden === "true", p_q: q || null, p_limit: 100 }).then(setRes), [hidden, q]);
   useEffect(() => {
     const t = setTimeout(load, 250);
@@ -410,7 +507,7 @@ function ReviewsPanel({ flash }: { flash: (m: string) => void }) {
         {res?.items.map((r) => (
           <li key={r.id} className={`card p-4 ${r.hidden ? "opacity-60" : ""}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm"><strong>{r.author}</strong> <span className="text-muted">({r.email})</span> → <a className="underline" href={`/shops/${r.shop_slug}`} target="_blank">{r.shop_name}</a></p>
+              <p className="text-sm"><strong>{r.author}</strong> {r.source === "google" ? <span className="badge bg-sand text-muted">Google</span> : <span className="text-muted">({r.email})</span>} → <a className="underline" href={`/shops/${r.shop_slug}`} target="_blank">{r.shop_name}</a></p>
               <span className="text-zari-600">{"★".repeat(r.rating)}<span className="text-line">{"★".repeat(5 - r.rating)}</span></span>
             </div>
             <p className="text-xs text-muted">{dateIN(r.created_at)}{r.hidden && ` · hidden${r.hidden_reason ? `: ${r.hidden_reason}` : ""}`}</p>
