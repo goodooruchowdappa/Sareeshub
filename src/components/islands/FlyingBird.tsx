@@ -129,7 +129,7 @@ export default function FlyingBird({ ad }: { ad: AdData }) {
   );
 
   return (
-    <div ref={lane} aria-hidden={!ad.link} style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none", zIndex: 40 }}>
+    <div ref={lane} aria-hidden={!ad.link} style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none", zIndex: 10 }}>
       <div ref={root} style={{ position: "absolute", top: 0, left: 0, display: "flex", flexDirection: "column", alignItems: "center", willChange: "transform", userSelect: "none" }}>
         <svg ref={bird} viewBox="0 0 80 40" width="72" height="36" style={{ display: "block", filter: "drop-shadow(0 2px 3px rgba(0,0,0,0.3))" }} aria-hidden>
           <g ref={wingL}>
