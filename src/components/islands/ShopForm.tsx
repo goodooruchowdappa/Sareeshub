@@ -295,6 +295,14 @@ export default function ShopForm({ initial, maxPhotos, submitLabel, onSubmit, li
             <datalist id="hours-presets">{HOURS.map((h) => <option key={h} value={h} />)}</datalist>
           </div>
           <div>
+            <label className="label" htmlFor="f-year">Doing this business since <span className="font-normal text-muted">(optional)</span></label>
+            <select id="f-year" className="input !py-3 text-base" value={v.established_year} onChange={(e) => set("established_year", e.target.value)}>
+              <option value="">Skip</option>
+              {Array.from({ length: new Date().getFullYear() - 1799 }, (_, i) => new Date().getFullYear() - i).map((y) => <option key={y} value={y}>{y}</option>)}
+            </select>
+            <p className="mt-1 text-xs text-muted">Shown on your shop page as "Since {v.established_year || "1985"}" — buyers trust older shops.</p>
+          </div>
+          <div>
             <label className="label" htmlFor="f-desc">Tell customers more</label>
             <textarea id="f-desc" className="input min-h-24 text-base" maxLength={3000} value={v.description} onChange={(e) => set("description", e.target.value)} placeholder="What you sell, price range, wholesale or retail, custom orders…" />
           </div>
@@ -308,10 +316,6 @@ export default function ShopForm({ initial, maxPhotos, submitLabel, onSubmit, li
               <div>
                 <label className="label" htmlFor="f-email">Email</label>
                 <input id="f-email" type="email" className="input" maxLength={160} value={v.email} onChange={(e) => set("email", e.target.value)} />
-              </div>
-              <div>
-                <label className="label" htmlFor="f-year">Shop started in (year)</label>
-                <input id="f-year" className="input" inputMode="numeric" pattern="(18|19|20)[0-9]{2}" value={v.established_year} onChange={(e) => set("established_year", e.target.value)} />
               </div>
               <div>
                 <label className="label" htmlFor="f-web">Website</label>
