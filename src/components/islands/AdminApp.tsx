@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import MiniMap from "./MiniMap";
 import ShopForm, { emptyShop, shopToValues, valuesToPayload } from "./ShopForm";
 import { flushNotifications } from "../../lib/checkout";
@@ -517,30 +517,40 @@ function parseCsv(text: string): string[][] {
   return rows;
 }
 
-function sheetToRows(grid: unknown[][]): { rows: SheetRow[]; missing: string[] } {
+function sheetToRows(grid: unknown[][], needShop = true): { rows: SheetRow[]; missing: string[] } {
   const head = (grid[0] ?? []).map((h) => String(h ?? "").trim().toLowerCase());
   const idx: Record<string, number> = {};
   for (const [k, names] of Object.entries(SHEET_ALIASES)) idx[k] = head.findIndex((h) => names.includes(h));
-  const missing = ["shop", "author", "rating"].filter((k) => idx[k] < 0);
+  const missing = (needShop ? ["shop", "author", "rating"] : ["author", "rating"]).filter((k) => idx[k] < 0);
   const cell = (r: unknown[], k: string) => {
     const v = idx[k] >= 0 ? r[idx[k]] : "";
     if (v instanceof Date) return v.toISOString().slice(0, 10);
     return String(v ?? "").trim();
   };
   const rows = grid.slice(1).map((r, i) => ({ row: i + 2, shop: cell(r, "shop"), author: cell(r, "author"), rating: cell(r, "rating"), comment: cell(r, "comment"), date: cell(r, "date") }))
-    .filter((r) => r.shop || r.author || r.rating || r.comment);
+    .filter((r) => (needShop ? r.shop : true) && (r.author || r.rating || r.comment));
   return { rows, missing };
 }
 
 function ReviewsSheetImport({ flash, onDone }: { flash: (m: string) => void; onDone: () => void }) {
-  const [rows, setRows] = useState<SheetRow[] | null>(null);
+  const [grid, setGrid] = useState<unknown[][] | null>(null);
   const [fileName, setFileName] = useState("");
+  const [pickShop, setPickShop] = useState<{ id: string; name: string; city: string } | null>(null);
+  const [shopQ, setShopQ] = useState("");
+  const [shopHits, setShopHits] = useState<{ id: string; name: string; city: string }[]>([]);
+  useEffect(() => {
+    if (pickShop || shopQ.trim().length < 2) { setShopHits([]); return; }
+    const t = setTimeout(() => call<{ items: { id: string; name: string; city: string }[] }>("admin_shops", { p_q: shopQ, p_limit: 8, p_offset: 0 }).then((r) => setShopHits(r.items)).catch(() => setShopHits([])), 250);
+    return () => clearTimeout(t);
+  }, [shopQ, pickShop]);
+  const parsedSheet = useMemo(() => (grid ? sheetToRows(grid, !pickShop) : null), [grid, pickShop]);
+  const rows = parsedSheet && parsedSheet.missing.length === 0 && parsedSheet.rows.length > 0 && parsedSheet.rows.length <= 5000 ? parsedSheet.rows : null;
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ imported: number; duplicates: number; errors: { row: number; reason: string }[] } | null>(null);
 
   async function pick(f: File | undefined) {
-    setRows(null); setResult(null); setProblem(null);
+    setGrid(null); setResult(null); setProblem(null);
     if (!f) return;
     setFileName(f.name);
     try {
@@ -549,11 +559,7 @@ function ReviewsSheetImport({ flash, onDone }: { flash: (m: string) => void; onD
         const { readSheet } = await import("read-excel-file/browser");
         grid = (await readSheet(f)) as unknown[][];
       } else grid = parseCsv(await f.text());
-      const r = sheetToRows(grid);
-      if (r.missing.length) setProblem(`Column(s) not found: ${r.missing.join(", ")}. The first row must be the headings: shop, author, rating, review, date.`);
-      else if (r.rows.length === 0) setProblem("No review rows found in this file.");
-      else if (r.rows.length > 5000) setProblem("Too many rows — split the file into parts of 5000 or fewer.");
-      else setRows(r.rows);
+      setGrid(grid);
     } catch {
       setProblem("Could not read this file. Use .xlsx or .csv (in Google Sheets: File → Download → CSV).");
     }
@@ -564,9 +570,17 @@ function ReviewsSheetImport({ flash, onDone }: { flash: (m: string) => void; onD
     setBusy(true);
     const total = { imported: 0, duplicates: 0, errors: [] as { row: number; reason: string }[] };
     try {
-      for (let i = 0; i < rows.length; i += 500) {
-        const r = await call<typeof total>("admin_import_reviews_bulk", { p_items: rows.slice(i, i + 500) });
-        total.imported += r.imported; total.duplicates += r.duplicates; total.errors.push(...r.errors);
+      if (pickShop) {
+        for (let i = 0; i < rows.length; i += 200) {
+          const part = rows.slice(i, i + 200);
+          const r = await call<{ imported: number; skipped: number }>("admin_import_reviews", { p_shop: pickShop.id, p_items: part });
+          total.imported += r.imported; total.duplicates += r.skipped;
+        }
+      } else {
+        for (let i = 0; i < rows.length; i += 500) {
+          const r = await call<typeof total>("admin_import_reviews_bulk", { p_items: rows.slice(i, i + 500) });
+          total.imported += r.imported; total.duplicates += r.duplicates; total.errors.push(...r.errors);
+        }
       }
       setResult(total);
       flash(`${total.imported} review(s) imported`);
@@ -595,14 +609,32 @@ function ReviewsSheetImport({ flash, onDone }: { flash: (m: string) => void; onD
         Upload an Excel (.xlsx) or CSV file. First row = headings: <code>shop, author, rating, review, date</code>. "shop" can be the shop's page slug, its exact name, or its phone number. Review and date are optional.
         Imported reviews are labelled "Google" and sellers are not notified.
       </p>
+      <div className="mt-3 rounded-xl border border-line p-3">
+        <p className="text-xs font-semibold">Upload for one shop only (optional)</p>
+        {pickShop ? (
+          <p className="mt-1">All rows go to <strong>{pickShop.name}</strong>{pickShop.city ? `, ${pickShop.city}` : ""} — the "shop" column is not needed. <button type="button" className="ml-1 text-xs text-brand-700 underline" onClick={() => { setPickShop(null); setShopQ(""); }}>Change</button></p>
+        ) : (
+          <div className="relative">
+            <input className="input mt-1" placeholder="Search a shop to send every row to it — or leave empty and use the shop column" value={shopQ} onChange={(e) => setShopQ(e.target.value)} />
+            {shopHits.length > 0 && (
+              <ul className="card absolute inset-x-0 z-10 mt-1 max-h-56 overflow-auto p-1">
+                {shopHits.map((h) => <li key={h.id}><button type="button" className="block w-full rounded-lg px-3 py-2 text-left hover:bg-sand" onClick={() => { setPickShop(h); setShopHits([]); }}>{h.name}<span className="text-xs text-muted"> · {h.city}</span></button></li>)}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <input type="file" accept=".xlsx,.csv,.tsv,text/csv" onChange={(e) => pick(e.target.files?.[0])} aria-label="Reviews file" className="text-xs" />
         <a className="text-xs underline" href="/templates/SareesHub-reviews-template.xlsx" download>Download Excel template</a><button type="button" className="btn-ghost !py-1 text-xs underline" onClick={template}>CSV template</button>
       </div>
       {problem && <p className="mt-2 text-sm text-brand-700">{problem}</p>}
+      {parsedSheet && parsedSheet.missing.length > 0 && <p className="mt-2 text-sm text-brand-700">Column(s) not found: {parsedSheet.missing.join(", ")}. The first row must be the headings: {pickShop ? "author, rating, review, date" : "shop, author, rating, review, date"}.</p>}
+      {parsedSheet && parsedSheet.missing.length === 0 && parsedSheet.rows.length === 0 && <p className="mt-2 text-sm text-brand-700">No review rows found in this file.</p>}
+      {parsedSheet && parsedSheet.rows.length > 5000 && <p className="mt-2 text-sm text-brand-700">Too many rows — split the file into parts of 5000 or fewer.</p>}
       {rows && !result && (
         <div className="mt-3">
-          <p className="text-xs text-muted">{fileName}: {rows.length} review row(s) found. Preview:</p>
+          <p className="text-xs text-muted">{fileName}: {rows.length} review row(s) found{pickShop ? ` — will be added to ${pickShop.name}` : ""}. Preview:</p>
           <div className="mt-1 max-h-48 overflow-auto rounded-lg border border-line">
             <table className="w-full text-xs">
               <thead className="bg-sand text-left"><tr><th className="p-1.5">Shop</th><th className="p-1.5">Author</th><th className="p-1.5">★</th><th className="p-1.5">Review</th><th className="p-1.5">Date</th></tr></thead>
