@@ -32,7 +32,10 @@ const description = s
       160,
     )
   : "";
-const address = s ? [s.address_line, s.landmark, s.locality, s.city, s.district, s.state, s.postal_code, s.country].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", ") : "";
+const uniq = (xs: (string | null | undefined)[]) => xs.filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", ");
+// Guests see the area only; the street address appears after sign-in (eye button).
+const areaAddress = s ? uniq([s.city, s.district, s.state, s.country]) : "";
+const streetAddress = s ? uniq([s.address_line, s.landmark, s.locality, s.postal_code]) : "";
 
 const jsonLd = s
   ? [
@@ -260,7 +263,14 @@ const totalReviews = s ? Object.values(d.rating_breakdown ?? {}).reduce((a, b) =
         <div class="space-y-3 p-4 text-sm">
           <div>
             <p class="label">Address</p>
-            <p>{address}</p>
+            {streetAddress && <p data-addr-street hidden>{streetAddress}</p>}
+            <p>{areaAddress}</p>
+            {streetAddress && (
+              <button type="button" data-gate="address" data-addr-show class="mt-1.5 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-sand" aria-label="Show full address">
+                <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                Show full address
+              </button>
+            )}
           </div>
           {s.hours && (
             <div>
@@ -314,6 +324,7 @@ const totalReviews = s ? Object.values(d.rating_breakdown ?? {}).reduce((a, b) =
 
 <script>
   import { trackShop, shareLink } from "../../lib/track";
+  import { looksSignedIn } from "../../lib/gate";
   const box = document.querySelector<HTMLElement>("[data-shop-actions]");
   const shopId = box?.dataset.shopId;
   if (shopId) {
@@ -322,6 +333,15 @@ const totalReviews = s ? Object.values(d.rating_breakdown ?? {}).reduce((a, b) =
       el.addEventListener("click", () => trackShop(shopId, el.dataset.track as "call")),
     );
   }
+  // Street address: hidden for guests (the eye button opens the sign-in pop-up), shown once signed in.
+  const street = document.querySelector<HTMLElement>("[data-addr-street]");
+  const eye = document.querySelector<HTMLElement>("[data-addr-show]");
+  const reveal = () => {
+    if (street) street.hidden = false;
+    eye?.remove();
+  };
+  if (looksSignedIn()) reveal();
+  eye?.addEventListener("click", reveal);
   document.querySelectorAll<HTMLButtonElement>("[data-share]").forEach((b) =>
     b.addEventListener("click", () => shareLink(b.dataset.share!, b.dataset.shareTitle ?? "", b)),
   );

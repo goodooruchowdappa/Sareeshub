@@ -17,6 +17,7 @@ const COPY: Record<string, [string, string]> = {
   call: ["Sign in to call this shop", "Sign in with Google (takes 5 seconds) to see the number and call the seller directly."],
   whatsapp: ["Sign in to chat on WhatsApp", "Sign in with Google (takes 5 seconds) to message the seller directly."],
   directions: ["Sign in to get directions", "Sign in with Google (takes 5 seconds) to open directions to this shop."],
+  address: ["Sign in to see the full address", "Sign in with Google (takes 5 seconds) to see the shop's full street address."],
   save: ["Sign in to save shops", "Keep your favourite shops in one place. Signing in is free."],
   default: ["Sign in to unlock", "Sign in with Google (takes 5 seconds) to contact sellers and use all features. It's free."],
 };
