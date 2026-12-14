@@ -81,12 +81,12 @@ const year = new Date().getFullYear();
     <header class="sticky top-0 z-50 border-b border-line bg-cream/90 text-ink backdrop-blur">
       <div class:list={["flex h-16 items-center gap-2 sm:gap-3", app ? "px-3 sm:px-5" : "container-x"]}>
         <a href={sellerMode ? "/seller" : "/"} aria-label="SareesHub home" class="shrink-0"><Logo /></a>
-        <nav class="ml-4 hidden items-center gap-1 md:flex" aria-label="Main">
+        <nav class="ml-1 hidden items-center gap-0.5 md:flex lg:ml-4 lg:gap-1" aria-label="Main">
           {navItems.map((n) => (
             <a
               href={n.href}
               class:list={[
-                "rounded-full px-3.5 py-2 text-sm font-medium text-ink/70 hover:bg-sand hover:text-ink",
+                "rounded-full px-2.5 py-2 text-sm font-medium text-ink/70 lg:px-3.5 hover:bg-sand hover:text-ink",
                 n.active && "bg-sand !text-green-800",
               ]}
               aria-current={n.active ? "page" : undefined}
