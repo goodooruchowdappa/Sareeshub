@@ -50,9 +50,9 @@ export default function ShopReport({ shopId, shopName, unclaimed }: { shopId: st
 
   return (
     <div className="text-xs">
-      <div className="flex flex-wrap gap-x-4 gap-y-1">
-        <button type="button" className="underline" onClick={() => open("report")}>Report a problem</button>
-        <button type="button" className="font-semibold text-brand-700 underline" onClick={() => open("claim")}>
+      <div className="flex flex-wrap gap-x-4">
+        <button type="button" className="py-2 underline" onClick={() => open("report")}>Report a problem</button>
+        <button type="button" className="py-2 font-semibold text-brand-700 underline" onClick={() => open("claim")}>
           {unclaimed ? "Own this shop? Claim it — free" : "Is this your shop?"}
         </button>
       </div>

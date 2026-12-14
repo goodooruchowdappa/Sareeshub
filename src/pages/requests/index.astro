@@ -65,7 +65,7 @@ const faq = [
     <h2 class="text-3xl">Questions</h2>
     <div class="mt-6 divide-y divide-line rounded-2xl border border-line bg-white">
       {faq.map(([q, a]) => (
-        <details class="group p-5"><summary class="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold">{q}<span class="text-muted transition group-open:rotate-45">+</span></summary><p class="mt-2 text-sm text-muted">{a}</p></details>
+        <details class="group p-5"><summary class="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 font-semibold">{q}<span class="text-muted transition group-open:rotate-45">+</span></summary><p class="mt-2 text-sm text-muted">{a}</p></details>
       ))}
     </div>
     <p class="mt-6 text-sm text-muted">Are you a seller? <a class="underline" href="/sell">List your shop</a> to receive custom requests from buyers near you.</p>

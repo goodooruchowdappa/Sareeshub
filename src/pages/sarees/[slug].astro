@@ -80,8 +80,8 @@ const jsonLd = p
 ) : (
 <Layout title={`${p.title} — ${s.name}, ${s.city}`} description={description} path={`/sarees/${p.slug}`} image={mediaUrl(p.images[0])} imageAlt={p.title} type="product" jsonLd={jsonLd}>
   <div class="container-x pt-4">
-    <nav aria-label="Breadcrumb" class="text-xs text-muted">
-      <a href="/sarees" class="hover:underline">Sarees</a> › <a href={`/shops/${s.slug}`} class="hover:underline">{s.name}</a> › <span class="text-ink">{truncate(p.title, 50)}</span>
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+      <a href="/sarees" class="inline-block py-2 hover:underline">Sarees</a> › <a href={`/shops/${s.slug}`} class="inline-block py-2 hover:underline">{s.name}</a> › <span class="text-ink">{truncate(p.title, 50)}</span>
     </nav>
   </div>
   <section class="container-x mt-4 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]" data-shop-actions data-shop-id={s.id}>
