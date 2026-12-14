@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { PUBLIC_SITE_URL } from "astro:env/client";
 import { EMAIL_FROM, getSecret, RESEND_API_BASE } from "astro:env/server";
 import { json, serviceClient, userFromRequest } from "../../lib/razorpay.server";
+import { flushPush } from "../../lib/push.server";
 
 type Mail = { email: string; name: string | null; title: string; body: string | null; link: string | null };
 
@@ -15,13 +16,18 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 export const POST: APIRoute = async ({ request }) => {
   const user = await userFromRequest(request);
   if (!user) return json({ error: "Please sign in again." }, 401);
+  // Browser push first (independent of e-mail).
+  const push = await flushPush().catch((e) => {
+    console.error("[notify] push", e);
+    return { sent: 0 };
+  });
   const key = getSecret("RESEND_API_KEY");
-  if (!key) return json({ sent: 0, skipped: "email not configured" });
+  if (!key) return json({ sent: 0, pushed: push.sent, skipped: "email not configured" });
 
   const { data, error } = await serviceClient().rpc("notifications_to_email", { p_limit: 90 });
   if (error) return json({ error: error.message }, 500);
   const mails = (data as Mail[]) ?? [];
-  if (mails.length === 0) return json({ sent: 0 });
+  if (mails.length === 0) return json({ sent: 0, pushed: push.sent });
 
   const site = PUBLIC_SITE_URL.replace(/\/$/, "");
   const batch = mails.map((m) => {
@@ -49,7 +55,7 @@ export const POST: APIRoute = async ({ request }) => {
       body: JSON.stringify(batch),
     });
     if (!r.ok) console.error("[notify] resend", r.status, await r.text());
-    return json({ sent: r.ok ? batch.length : 0 });
+    return json({ sent: r.ok ? batch.length : 0, pushed: push.sent });
   } catch (e) {
     console.error("[notify]", e);
     return json({ sent: 0 }, 502);

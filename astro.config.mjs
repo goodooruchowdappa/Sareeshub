@@ -32,6 +32,10 @@ export default defineConfig({
         default: "https://api.maptiler.com/maps/streets-v2/style.json?key=rPEHrhr5l2lkaDq3jpvH",
       }),
       PUBLIC_GEOCODER_URL: envField.string({ context: "client", access: "public", default: "https://photon.komoot.io" }),
+      // Browser push alerts (free). Generate with: npx web-push generate-vapid-keys
+      PUBLIC_VAPID_PUBLIC_KEY: envField.string({ context: "client", access: "public", default: "" }),
+      VAPID_PRIVATE_KEY: envField.string({ context: "server", access: "secret", optional: true }),
+      VAPID_SUBJECT: envField.string({ context: "server", access: "public", default: "mailto:support@sareeshub.in" }),
       SUPABASE_SERVICE_ROLE_KEY: envField.string({ context: "server", access: "secret", optional: true }),
       RAZORPAY_KEY_ID: envField.string({ context: "server", access: "secret", optional: true }),
       RAZORPAY_KEY_SECRET: envField.string({ context: "server", access: "secret", optional: true }),

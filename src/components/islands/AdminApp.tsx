@@ -1288,6 +1288,7 @@ function NotifyPanel({ flash }: { flash: (m: string) => void }) {
     setBusy(true);
     try {
       const r = await call<{ sent: number }>("admin_send_notification", { p_audience: aud, p_detail: detail, p_title: title, p_body: body, p_link: link || null, p_email: mail });
+      flushNotifications();
       flash(`Sent to ${r.sent}`);
       setTitle(""); setBody("");
       loadHist();

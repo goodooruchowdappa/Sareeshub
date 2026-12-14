@@ -4,6 +4,7 @@ import { rpc, supabase } from "../../lib/supabase";
 import { timeAgo } from "../../lib/format";
 import type { Notification } from "../../lib/types";
 import { safePath } from "../../lib/url";
+import { disablePush, enablePush, pushState, type PushState } from "../../lib/push";
 
 export default function AccountMenu() {
   const { me, ready } = useMe();
@@ -77,6 +78,19 @@ function Bell({ initial }: { initial: number }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Notification[] | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const [push, setPush] = useState<PushState>("unsupported");
+  const [pushBusy, setPushBusy] = useState(false);
+  useEffect(() => { pushState().then(setPush); }, []);
+  async function togglePush() {
+    setPushBusy(true);
+    try {
+      setPush(push === "on" ? await disablePush() : await enablePush());
+    } catch {
+      setPush(await pushState());
+    } finally {
+      setPushBusy(false);
+    }
+  }
   useEffect(() => setUnread(initial), [initial]);
   useEffect(() => {
     const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
@@ -119,6 +133,18 @@ function Bell({ initial }: { initial: number }) {
             <p className="font-semibold">Notifications</p>
             <button type="button" onClick={() => setOpen(false)} aria-label="Close notifications" className="grid h-7 w-7 place-items-center rounded-full text-lg leading-none text-muted hover:bg-sand">×</button>
           </div>
+          {(push === "off" || push === "on" || push === "blocked") && (
+            <div className="flex items-center justify-between gap-2 border-b border-line bg-cream/60 px-3 py-2 text-xs">
+              <span className="text-muted">
+                {push === "on" ? "Alerts are on for this device." : push === "blocked" ? "Alerts are blocked in your browser settings." : "Get alerts on this device, even when the site is closed."}
+              </span>
+              {push !== "blocked" && (
+                <button type="button" onClick={togglePush} disabled={pushBusy} className="shrink-0 rounded-full border border-line bg-white px-2.5 py-1 font-semibold text-brand-700 hover:bg-sand disabled:opacity-60">
+                  {pushBusy ? "…" : push === "on" ? "Turn off" : "Turn on"}
+                </button>
+              )}
+            </div>
+          )}
           {items === null ? (
             <div className="m-3 h-12 animate-pulse rounded-lg bg-sand" />
           ) : items.length === 0 ? (
