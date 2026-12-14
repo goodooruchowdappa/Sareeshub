@@ -1238,25 +1238,35 @@ function AdRequests({ flash, onApproved }: { flash: (m: string) => void; onAppro
 
 type Broadcast = { id: string; audience: string; detail: string | null; title: string; recipients: number; created_at: string };
 const AUDIENCES: [string, string][] = [
-  ["user", "One person (by email)"],
-  ["all", "Everyone"],
+  ["picked", "Pick people (search and tick)"],
+  ["free_sellers", "Sellers on the Free plan"],
+  ["free_buyers", "Buyers on the Free plan"],
+  ["plan", "Sellers on a plan…"],
+  ["buyer_plan", "Buyers on a plan…"],
+  ["pending_sellers", "Sellers waiting for approval"],
   ["sellers", "All sellers"],
   ["buyers", "All buyers (no shop)"],
-  ["pending_sellers", "Sellers waiting for approval"],
-  ["plan", "Sellers on a plan…"],
+  ["all", "Everyone"],
+  ["user", "One person (type an email)"],
 ];
+type Person = { id: string; email: string | null; full_name: string | null; shops: string[] };
 const TEMPLATES: { label: string; audience: string; title: string; body: string; link: string }[] = [
-  { label: "Welcome", audience: "user", title: "Welcome to SareesHub", body: "Thank you for joining. Find saree shops and weavers near you, or send a custom saree request.", link: "/" },
+  { label: "Welcome", audience: "picked", title: "Welcome to SareesHub", body: "Thank you for joining. Find saree shops and weavers near you, or send a custom saree request.", link: "/" },
   { label: "Offer: upgrade plan", audience: "plan", title: "Special offer on SareesHub plans", body: "Upgrade this week and get more reach, more sarees and buyer requests near you.", link: "/seller?tab=plan" },
   { label: "Finish your listing", audience: "pending_sellers", title: "Complete your shop listing", body: "Add timings and at least 3 sarees so your shop is ready to go live.", link: "/seller" },
   { label: "Unlock custom requests", audience: "plan", title: "Buyers near you are asking for sarees", body: "Choose a plan that includes custom requests to see and reply to them.", link: "/seller?tab=plan" },
 ];
 
 function NotifyPanel({ flash }: { flash: (m: string) => void }) {
-  const [aud, setAud] = useState("user");
+  const [aud, setAud] = useState("picked");
   const [email, setEmail] = useState("");
   const [plans, setPlans] = useState<{ code: string; name: string; price_inr: number }[]>([]);
   const [plan, setPlan] = useState("");
+  const [bplans, setBplans] = useState<{ code: string; name: string; price_inr: number }[]>([]);
+  const [bplan, setBplan] = useState("");
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<Person[]>([]);
+  const [picked, setPicked] = useState<Person[]>([]);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [link, setLink] = useState("/seller?tab=plan");
@@ -1265,21 +1275,30 @@ function NotifyPanel({ flash }: { flash: (m: string) => void }) {
   const [countErr, setCountErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [hist, setHist] = useState<Broadcast[]>([]);
-  const detail = aud === "user" ? email : aud === "plan" ? plan : null;
+  const detail = aud === "user" ? email : aud === "plan" ? plan : aud === "buyer_plan" ? bplan : aud === "picked" ? picked.map((p) => p.id).join(",") : null;
 
   const loadHist = useCallback(() => { call<Broadcast[]>("admin_broadcasts").then(setHist).catch(() => {}); }, []);
   useEffect(() => {
     loadHist();
     call<{ code: string; name: string; price_inr: number }[]>("list_plans", { p_audience: "seller" }).then((p) => { setPlans(p); if (p[0]) setPlan(p[0].code); }).catch(() => {});
+    call<{ code: string; name: string; price_inr: number }[]>("list_plans", { p_audience: "buyer" }).then((p) => { setBplans(p); if (p[0]) setBplan(p[0].code); }).catch(() => {});
   }, [loadHist]);
+  useEffect(() => {
+    if (q.trim().length < 2) { setFound([]); return; }
+    const t = setTimeout(() => { call<Person[]>("admin_search_people", { p_q: q }).then(setFound).catch(() => setFound([])); }, 300);
+    return () => clearTimeout(t);
+  }, [q]);
+  const togglePick = (p: Person) => setPicked((cur) => (cur.some((x) => x.id === p.id) ? cur.filter((x) => x.id !== p.id) : [...cur, p]));
   useEffect(() => {
     setCount(null);
     setCountErr(null);
     if (aud === "user" && !email.includes("@")) return;
     if (aud === "plan" && !plan) return;
+    if (aud === "buyer_plan" && !bplan) return;
+    if (aud === "picked" && picked.length === 0) return;
     const t = setTimeout(() => { call<number>("admin_audience_count", { p_audience: aud, p_detail: detail }).then(setCount).catch((x) => { setCount(null); setCountErr(x instanceof Error ? x.message : "Failed"); }); }, 300);
     return () => clearTimeout(t);
-  }, [aud, email, plan, detail]);
+  }, [aud, email, plan, bplan, detail]);
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -1291,6 +1310,7 @@ function NotifyPanel({ flash }: { flash: (m: string) => void }) {
       flushNotifications();
       flash(`Sent to ${r.sent}`);
       setTitle(""); setBody("");
+      if (aud === "picked") setPicked([]);
       loadHist();
     } catch (x) {
       flash(x instanceof Error ? x.message : "Failed");
@@ -1323,6 +1343,14 @@ function NotifyPanel({ flash }: { flash: (m: string) => void }) {
               <input id="n-e" className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@gmail.com" />
             </div>
           )}
+          {aud === "buyer_plan" && (
+            <div>
+              <label className="label" htmlFor="n-bp">Buyer plan</label>
+              <select id="n-bp" className="input" value={bplan} onChange={(e) => setBplan(e.target.value)}>
+                {bplans.map((p) => <option key={p.code} value={p.code}>{p.name}{p.price_inr === 0 ? " (free)" : ` (₹${p.price_inr})`}</option>)}
+              </select>
+            </div>
+          )}
           {aud === "plan" && (
             <div>
               <label className="label" htmlFor="n-p">Plan</label>
@@ -1332,6 +1360,37 @@ function NotifyPanel({ flash }: { flash: (m: string) => void }) {
             </div>
           )}
         </div>
+        {aud === "picked" && (
+          <div>
+            <label className="label" htmlFor="n-q">Search by shop name, person name or email</label>
+            <input id="n-q" className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Arani, Sai, gmail…" autoComplete="off" />
+            {found.length > 0 && (
+              <ul className="mt-2 max-h-56 divide-y divide-line overflow-y-auto rounded-xl border border-line bg-white">
+                {found.map((p) => (
+                  <li key={p.id}>
+                    <label className="flex cursor-pointer items-start gap-2.5 px-3 py-2 text-sm hover:bg-sand">
+                      <input type="checkbox" className="mt-1" checked={picked.some((x) => x.id === p.id)} onChange={() => togglePick(p)} />
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{p.full_name || p.email}</span>
+                        <span className="block truncate text-xs text-muted">{p.email}{p.shops.length > 0 ? ` · ${p.shops.slice(0, 2).join(", ")}${p.shops.length > 2 ? ` +${p.shops.length - 2}` : ""}` : ""}</span>
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {q.trim().length >= 2 && found.length === 0 && <p className="mt-2 text-xs text-muted">No one found.</p>}
+            {picked.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {picked.map((p) => (
+                  <button key={p.id} type="button" className="chip" onClick={() => togglePick(p)} title="Remove">
+                    {p.full_name || p.email} ×
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <p className="text-sm">{count == null ? (countErr ? <span className="text-brand-700">Could not check who this reaches: {countErr}</span> : <span className="text-muted">Choose who to send to…</span>) : <>This reaches <strong>{count}</strong> {count === 1 ? "person" : "people"}.</>}</p>
         <div>
           <label className="label" htmlFor="n-t">Title *</label>
