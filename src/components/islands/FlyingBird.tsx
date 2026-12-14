@@ -12,6 +12,8 @@ export type AdData = { image_url: string | null; text: string | null; link: stri
  * rate, bobs gently, flaps then glides, and the banner hangs below it and sways in turns.
  * The bird always stays inside the map and the banner text is never mirrored.
  */
+const safeLink = (l: string) => (/^https?:\/\//i.test(l) || (l.startsWith("/") && !l.startsWith("//")) ? l : "/");
+
 export default function FlyingBird({ ad }: { ad: AdData }) {
   const has = !!ad && !!(ad.image_url || ad.text);
   const lane = useRef<HTMLDivElement>(null);
@@ -149,7 +151,7 @@ export default function FlyingBird({ ad }: { ad: AdData }) {
             <path d="M20 0 L6 9 M20 0 L34 9" stroke="#6b6052" strokeWidth="0.8" fill="none" />
           </svg>
           {ad.link ? (
-            <a href={ad.link} rel="sponsored noopener" aria-label={ad.text ?? "Advertisement"} style={{ textDecoration: "none" }}>
+            <a href={safeLink(ad.link)} rel="sponsored noopener" aria-label={ad.text ?? "Advertisement"} style={{ textDecoration: "none" }}>
               {card}
             </a>
           ) : (

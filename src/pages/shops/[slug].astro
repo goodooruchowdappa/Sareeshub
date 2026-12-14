@@ -1,4 +1,5 @@
 ---
+import { instagramHandle, safeHttpUrl } from "../../lib/url";
 import Layout from "../../layouts/Layout.astro";
 import Stars from "../../components/Stars.astro";
 import ProductCardC from "../../components/ProductCard.astro";
@@ -274,8 +275,8 @@ const totalReviews = s ? Object.values(d.rating_breakdown ?? {}).reduce((a, b) =
             </div>
           )}
           <div class="flex flex-wrap gap-3 pt-1">
-            {s.website && <a href={s.website} rel="noopener nofollow ugc" target="_blank" class="font-semibold text-green-700 hover:underline">Website</a>}
-            {s.instagram && <a href={`https://instagram.com/${s.instagram}`} rel="noopener nofollow ugc" target="_blank" class="font-semibold text-green-700 hover:underline">Instagram</a>}
+            {safeHttpUrl(s.website) && <a href={safeHttpUrl(s.website)!} rel="noopener nofollow ugc" target="_blank" class="font-semibold text-green-700 hover:underline">Website</a>}
+            {instagramHandle(s.instagram) && <a href={`https://instagram.com/${instagramHandle(s.instagram)}`} rel="noopener nofollow ugc" target="_blank" class="font-semibold text-green-700 hover:underline">Instagram</a>}
             {s.email && <a href={`mailto:${s.email}`} class="font-semibold text-green-700 hover:underline">Email</a>}
           </div>
           <a href={directionsLink(s.lat, s.lng)} target="_blank" rel="noopener" class="btn-outline w-full" data-track="directions">Get directions</a>

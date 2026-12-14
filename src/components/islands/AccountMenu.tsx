@@ -3,6 +3,7 @@ import { signInWithGoogle, signOut, useMe } from "../../lib/session";
 import { rpc, supabase } from "../../lib/supabase";
 import { timeAgo } from "../../lib/format";
 import type { Notification } from "../../lib/types";
+import { safePath } from "../../lib/url";
 
 export default function AccountMenu() {
   const { me, ready } = useMe();
@@ -124,7 +125,7 @@ function Bell({ initial }: { initial: number }) {
             <p className="px-3 py-6 text-center text-muted">You're all caught up.</p>
           ) : (
             items.map((n) => (
-              <a key={n.id} href={n.link ?? "#"} className={`block rounded-lg border-b border-line/60 px-3 py-2.5 last:border-0 hover:bg-sand ${n.read ? "" : "bg-brand-50"}`}>
+              <a key={n.id} href={safePath(n.link)} className={`block rounded-lg border-b border-line/60 px-3 py-2.5 last:border-0 hover:bg-sand ${n.read ? "" : "bg-brand-50"}`}>
                 <p className="text-sm font-semibold leading-snug">{n.title.replace(/Sarees Hub/g, "SareesHub")}</p>
                 {n.body && <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted">{n.body.replace(/Sarees Hub/g, "SareesHub")}</p>}
                 <p className="mt-0.5 text-[11px] text-muted">{timeAgo(n.created_at)}</p>

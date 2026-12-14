@@ -647,7 +647,7 @@ function popupHtml(s: ShopCard) {
   const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
   const img = mediaUrl(s.cover, "thumb");
   return `
-    ${img ? `<img src="${img}" alt="" style="width:100%;height:110px;object-fit:cover;border-radius:14px 14px 0 0" />` : ""}
+    ${img ? `<img src="${esc(img)}" alt="" style="width:100%;height:110px;object-fit:cover;border-radius:14px 14px 0 0" />` : ""}
     <div style="padding:10px 12px 12px">
       <div style="font-size:11px;font-weight:600;color:#78521c;text-transform:uppercase;letter-spacing:.04em">${esc(kindLabel(s.kind))}</div>
       <a href="/shops/${encodeURIComponent(s.slug)}" style="display:block;font-family:Georgia,serif;font-size:17px;line-height:1.2;color:#18130e;margin-top:2px">${esc(s.name)}</a>
