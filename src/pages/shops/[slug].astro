@@ -98,9 +98,9 @@ const totalReviews = s ? Object.values(d.rating_breakdown ?? {}).reduce((a, b) =
   jsonLd={jsonLd}
 >
   <div class="container-x pt-4">
-    <nav aria-label="Breadcrumb" class="text-xs text-muted">
-      <a href="/" class="hover:underline">Home</a> <span aria-hidden="true">›</span>
-      <a href={`/map?q=${encodeURIComponent(s.city)}`} class="hover:underline">{s.city}</a> <span aria-hidden="true">›</span>
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+      <a href="/" class="inline-block py-2 hover:underline">Home</a> <span aria-hidden="true">›</span>
+      <a href={`/map?q=${encodeURIComponent(s.city)}`} class="inline-block py-2 hover:underline">{s.city}</a> <span aria-hidden="true">›</span>
       <span class="text-ink">{s.name}</span>
     </nav>
   </div>
