@@ -99,7 +99,7 @@ const year = new Date().getFullYear();
           <label class="sr-only" for="hdr-q">Search sarees</label>
           <input id="hdr-q" name="q" type="search" placeholder="Search pure pattu, Kanchipuram…" class="input !rounded-full !bg-white/70 !py-2" />
         </form>}
-        <div class="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 lg:ml-2">
+        <div class:list={["ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2", !sellerMode && "lg:ml-2"]}>
           <AccountMenu client:idle />
           <details class="relative md:hidden" id="nav-menu">
             <summary class="btn !p-2 list-none cursor-pointer text-ink hover:bg-sand" aria-label="Menu">
