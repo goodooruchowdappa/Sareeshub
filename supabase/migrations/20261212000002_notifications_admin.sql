@@ -1,11 +1,11 @@
--- Sarees Hub — welcome + "waiting for approval" notifications, admin bulk / individual / offer notifications.
+-- SareesHub — welcome + "waiting for approval" notifications, admin bulk / individual / offer notifications.
 
 -- 1) Welcome notification for every new account.
 create or replace function public.welcome_new_user() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   insert into public.notifications (user_id, kind, title, body, link, emailed_at)
-  values (new.id, 'welcome', 'Welcome to Sarees Hub',
+  values (new.id, 'welcome', 'Welcome to SareesHub',
           'Find saree shops and weavers near you, or send a custom saree request. Selling sarees? Register your shop for free.',
           '/', now());
   return new;
@@ -28,7 +28,7 @@ begin
   end if;
   if new.status is distinct from old.status and not new.unclaimed then
     if new.status = 'approved' and old.status in ('pending', 'rejected') then
-      perform public.notify(new.owner_id, 'shop_approved', 'Your shop is live on Sarees Hub 🎉',
+      perform public.notify(new.owner_id, 'shop_approved', 'Your shop is live on SareesHub 🎉',
         new.name || ' is now on the map. Add your best sarees and share your shop link.', '/seller?shop=' || new.id);
     elsif new.status = 'rejected' then
       perform public.notify(new.owner_id, 'shop_rejected', 'Your shop needs a few changes',

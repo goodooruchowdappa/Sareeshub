@@ -1253,7 +1253,7 @@ const TEMPLATES: { label: string; audience: string; title: string; body: string;
 ];
 
 function NotifyPanel({ flash }: { flash: (m: string) => void }) {
-  const [aud, setAud] = useState("sellers");
+  const [aud, setAud] = useState("user");
   const [email, setEmail] = useState("");
   const [plans, setPlans] = useState<{ code: string; name: string; price_inr: number }[]>([]);
   const [plan, setPlan] = useState("");
@@ -1262,6 +1262,7 @@ function NotifyPanel({ flash }: { flash: (m: string) => void }) {
   const [link, setLink] = useState("/seller?tab=plan");
   const [mail, setMail] = useState(false);
   const [count, setCount] = useState<number | null>(null);
+  const [countErr, setCountErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [hist, setHist] = useState<Broadcast[]>([]);
   const detail = aud === "user" ? email : aud === "plan" ? plan : null;
@@ -1273,9 +1274,10 @@ function NotifyPanel({ flash }: { flash: (m: string) => void }) {
   }, [loadHist]);
   useEffect(() => {
     setCount(null);
+    setCountErr(null);
     if (aud === "user" && !email.includes("@")) return;
     if (aud === "plan" && !plan) return;
-    const t = setTimeout(() => { call<number>("admin_audience_count", { p_audience: aud, p_detail: detail }).then(setCount).catch(() => setCount(null)); }, 300);
+    const t = setTimeout(() => { call<number>("admin_audience_count", { p_audience: aud, p_detail: detail }).then(setCount).catch((x) => { setCount(null); setCountErr(x instanceof Error ? x.message : "Failed"); }); }, 300);
     return () => clearTimeout(t);
   }, [aud, email, plan, detail]);
 
@@ -1329,7 +1331,7 @@ function NotifyPanel({ flash }: { flash: (m: string) => void }) {
             </div>
           )}
         </div>
-        <p className="text-sm">{count == null ? <span className="text-muted">Choose who to send to…</span> : <>This reaches <strong>{count}</strong> {count === 1 ? "person" : "people"}.</>}</p>
+        <p className="text-sm">{count == null ? (countErr ? <span className="text-brand-700">Could not check who this reaches: {countErr}</span> : <span className="text-muted">Choose who to send to…</span>) : <>This reaches <strong>{count}</strong> {count === 1 ? "person" : "people"}.</>}</p>
         <div>
           <label className="label" htmlFor="n-t">Title *</label>
           <input id="n-t" className="input" required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} />
