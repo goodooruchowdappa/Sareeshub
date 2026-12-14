@@ -5,6 +5,7 @@ import TagPicker from "./TagPicker";
 import { SHOP_KINDS } from "../../lib/config";
 import type { Address } from "../../lib/geo";
 import type { TagRef } from "../../lib/types";
+import { instagramHandle, safeHttpUrl } from "../../lib/url";
 
 export type ShopValues = {
   name: string;
@@ -54,7 +55,13 @@ export function shopToValues(s: Record<string, unknown>, tags: TagRef[]): ShopVa
 
 export function valuesToPayload(v: ShopValues) {
   const { tags, ...rest } = v;
-  return { ...rest, whatsapp: rest.whatsapp || rest.phone, tag_ids: tags.map((t) => t.id) };
+  return {
+    ...rest,
+    website: safeHttpUrl(rest.website) ?? "",
+    instagram: instagramHandle(rest.instagram) ?? "",
+    whatsapp: rest.whatsapp || rest.phone,
+    tag_ids: tags.map((t) => t.id),
+  };
 }
 
 export function Section({ n, title, children, note }: { n: number; title: string; children: React.ReactNode; note?: string }) {

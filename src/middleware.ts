@@ -32,6 +32,10 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   h.set("Referrer-Policy", "strict-origin-when-cross-origin");
   h.set("Permissions-Policy", "geolocation=(self), camera=(), microphone=(), payment=(self \"https://checkout.razorpay.com\")");
   if (!url.pathname.startsWith("/api/")) h.set("X-Frame-Options", "SAMEORIGIN");
+  h.set("Strict-Transport-Security", "max-age=31536000");
+  // Safe subset of a CSP: blocks plugins, <base> tag hijacking, framing by other sites and form posts to other sites.
+  // (Script/connect rules are not restricted here so Google sign-in, Razorpay and the map keep working.)
+  h.set("Content-Security-Policy", "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self' https://accounts.google.com");
 
   if (cacheable && res.status === 200) {
     h.set("Cache-Control", `public, max-age=60, s-maxage=${EDGE_TTL}`);

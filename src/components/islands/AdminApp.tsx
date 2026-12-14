@@ -7,6 +7,7 @@ import { loadMe, requireSession } from "../../lib/session";
 import { TAG_CATEGORIES, categoryLabel, kindLabel } from "../../lib/config";
 import { budgetLabel, dateIN, mediaUrl, paise, telLink, timeAgo } from "../../lib/format";
 import { uploadPhoto } from "../../lib/image";
+import { safeHttpUrl } from "../../lib/url";
 import type { Me, Plan, RequestDetail, TagRef } from "../../lib/types";
 
 type Tab = "overview" | "pending" | "changes" | "shops" | "add" | "reports" | "requests" | "reviews" | "tags" | "plans" | "payments" | "team" | "ads" | "notify";
@@ -1224,7 +1225,7 @@ function AdRequests({ flash, onApproved }: { flash: (m: string) => void; onAppro
             <div className="min-w-0 flex-1">
               <p className="font-medium">{r.text || "(picture only)"}</p>
               <p className="text-xs text-muted">{r.shop_name} · {r.city}</p>
-              <a href={r.link} target="_blank" rel="noopener noreferrer" className="block truncate text-xs text-green-700 underline">{r.link}</a>
+              <a href={safeHttpUrl(r.link) ?? "#"} target="_blank" rel="noopener noreferrer" className="block truncate text-xs text-green-700 underline">{r.link}</a>
             </div>
             <button className="btn-primary !py-1.5" disabled={busy === r.id} onClick={() => decide(r, true)}>Approve</button>
             <button className="btn-outline !py-1.5" disabled={busy === r.id} onClick={() => decide(r, false)}>Reject</button>
