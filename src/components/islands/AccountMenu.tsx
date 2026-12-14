@@ -44,7 +44,7 @@ export default function AccountMenu() {
             {initials}
           </span>
         )}
-        <span className="hidden max-w-[8rem] truncate text-sm font-medium md:inline">
+        <span className="hidden max-w-[8rem] truncate text-sm font-medium lg:inline">
           {me.full_name?.split(" ")[0] ?? "Account"}
         </span>
       </button>

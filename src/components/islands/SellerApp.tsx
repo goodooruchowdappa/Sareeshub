@@ -108,7 +108,7 @@ export default function SellerApp() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {me.shops.length > 1 && (
-            <select className="input !w-auto" value={shopId ?? ""} onChange={(e) => { setData(null); setShopId(e.target.value); }} aria-label="Switch shop">
+            <select className="input !w-auto max-w-[min(100%,22rem)] truncate" value={shopId ?? ""} onChange={(e) => { setData(null); setShopId(e.target.value); }} aria-label="Switch shop">
               {me.shops.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>
           )}
