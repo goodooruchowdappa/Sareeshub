@@ -11,7 +11,7 @@ function isIos() {
 }
 
 /** "Add SareesHub to your home screen" — one tap on Android/desktop Chrome, a short guide on iPhone. */
-export default function InstallApp({ variant = "banner" }: { variant?: "banner" | "link" }) {
+export default function InstallApp({ variant = "banner" }: { variant?: "banner" | "link" | "top" }) {
   const [evt, setEvt] = useState<Prompt | null>(null);
   const [ios, setIos] = useState(false);
   const [help, setHelp] = useState(false);
@@ -55,6 +55,18 @@ export default function InstallApp({ variant = "banner" }: { variant?: "banner" 
     </div>
   );
 
+  if (variant === "top") {
+    return (
+      <>
+        <div className="flex items-center justify-center gap-3 bg-green-800 px-3 py-1.5 text-white">
+          <img src="/icons/icon-192.png" alt="" width="24" height="24" className="h-6 w-6 shrink-0 rounded-md" />
+          <span className="min-w-0 truncate text-xs font-semibold sm:text-sm">Get the SareesHub app</span>
+          <button type="button" onClick={install} className="min-h-[32px] shrink-0 rounded-lg bg-gold-300 px-4 text-xs font-bold text-green-900 sm:text-sm">Install</button>
+        </div>
+        {guide}
+      </>
+    );
+  }
   if (variant === "link") {
     return (
       <>
