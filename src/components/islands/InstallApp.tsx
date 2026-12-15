@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 type Prompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
@@ -41,8 +42,8 @@ export default function InstallApp({ variant = "banner" }: { variant?: "banner" 
     } else setHelp(true);
   }
 
-  const guide = help && (
-    <div role="dialog" aria-label="Add to Home Screen" className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40 p-3 sm:items-center" onClick={() => setHelp(false)}>
+  const guideEl = help && (
+    <div role="dialog" aria-label="Add to Home Screen" className="fixed inset-0 z-[100] flex items-end justify-center bg-black/40 p-3 sm:items-center" onClick={() => setHelp(false)}>
       <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <h2 className="font-serif text-lg text-ink">Add SareesHub to your Home Screen</h2>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-ink/80">
@@ -54,6 +55,9 @@ export default function InstallApp({ variant = "banner" }: { variant?: "banner" 
       </div>
     </div>
   );
+
+  // Portal to <body>: the sticky header uses backdrop-blur, which would trap a fixed overlay inside it.
+  const guide = guideEl && createPortal(guideEl, document.body);
 
   if (variant === "top") {
     return (
