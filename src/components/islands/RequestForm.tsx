@@ -174,19 +174,19 @@ export default function RequestForm() {
           })}
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <div>
+          <div className="min-w-0">
             <label className="label" htmlFor="rq-min">Min price (₹)</label>
             <input id="rq-min" className="input" inputMode="numeric" value={f.min} onChange={(e) => setF((o) => ({ ...o, min: e.target.value.replace(/\D/g, "") }))} />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="label" htmlFor="rq-max">Max price (₹)</label>
             <input id="rq-max" className="input" inputMode="numeric" value={f.max} onChange={(e) => setF((o) => ({ ...o, max: e.target.value.replace(/\D/g, "") }))} />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="label" htmlFor="rq-date">Needed by</label>
             <input id="rq-date" type="date" className="input" min={today} value={f.needed_by} onChange={set("needed_by")} />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="label" htmlFor="rq-qty">Quantity</label>
             <input id="rq-qty" type="number" min={1} max={500} className="input" value={f.quantity} onChange={set("quantity")} />
           </div>
