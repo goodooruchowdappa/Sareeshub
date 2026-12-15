@@ -2,7 +2,6 @@
 import Layout from "../layouts/Layout.astro";
 import ShopCardC from "../components/ShopCard.astro";
 import ProductCardC from "../components/ProductCard.astro";
-import InstallApp from "../components/islands/InstallApp";
 import ServiceDown from "../components/ServiceDown.astro";
 import { load } from "../lib/server";
 import { SHOP_KINDS, SITE } from "../lib/config";
@@ -114,8 +113,6 @@ const jsonLd = [
           )}
         </div>
       </section>
-
-      <InstallApp client:only="react" />
 
       <section class="container-x pt-6 sm:pt-8" aria-label="Browse">
         <div class="scroller sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
