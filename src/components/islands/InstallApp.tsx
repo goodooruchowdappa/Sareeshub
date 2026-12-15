@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 
 type Prompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
-const KEY = "sh_install_dismissed";
 
 function standalone() {
   return window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
@@ -20,9 +19,6 @@ export default function InstallApp({ variant = "banner" }: { variant?: "banner" 
 
   useEffect(() => {
     if (standalone()) return;
-    let dismissed = false;
-    try { dismissed = variant === "banner" && !!localStorage.getItem(KEY); } catch { /* private mode */ }
-    if (dismissed) return;
     const w = window as unknown as { __shInstall?: Prompt };
     if (w.__shInstall) setEvt(w.__shInstall);
     const onPrompt = (e: Event) => { e.preventDefault(); w.__shInstall = e as Prompt; setEvt(e as Prompt); setHidden(false); };
@@ -43,10 +39,6 @@ export default function InstallApp({ variant = "banner" }: { variant?: "banner" 
       setEvt(null);
       setHidden(true);
     } else setHelp(true);
-  }
-  function dismiss() {
-    try { localStorage.setItem(KEY, "1"); } catch { /* ignore */ }
-    setHidden(true);
   }
 
   const guide = help && (
@@ -74,17 +66,15 @@ export default function InstallApp({ variant = "banner" }: { variant?: "banner" 
     );
   }
   return (
-    <section className="container-x pt-5" aria-label="Install app">
-      <div className="flex items-center gap-3 rounded-2xl border border-green-200 bg-green-50 p-3 sm:p-4">
-        <img src="/icons/icon-192.png" alt="" width="44" height="44" className="h-11 w-11 shrink-0 rounded-xl" />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-green-900">Get the SareesHub app</p>
-          <p className="text-xs text-green-900/70">Open shops and sarees in one tap from your Home Screen.</p>
+    <>
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 border-t border-green-900 bg-green-800 shadow-[0_-2px_10px_rgba(0,0,0,0.15)] md:bottom-0">
+        <div className="container-x flex items-center gap-3 py-2">
+          <img src="/icons/icon-192.png" alt="" width="40" height="40" className="h-10 w-10 shrink-0 rounded-xl" />
+          <p className="min-w-0 flex-1 text-sm font-semibold leading-tight text-white">Get the SareesHub app<span className="block text-xs font-normal text-white/70">Add to your Home Screen</span></p>
+          <button type="button" onClick={install} className="min-h-[44px] shrink-0 rounded-xl bg-gold-300 px-5 text-sm font-bold text-green-900">Install</button>
         </div>
-        <button type="button" onClick={install} className="min-h-[44px] shrink-0 rounded-xl bg-green-800 px-4 text-sm font-semibold text-white">Add</button>
-        <button type="button" onClick={dismiss} aria-label="Dismiss" className="-mr-1 flex h-11 w-9 shrink-0 items-center justify-center text-green-900/60">✕</button>
       </div>
       {guide}
-    </section>
+    </>
   );
 }
