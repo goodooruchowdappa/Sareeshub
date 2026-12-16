@@ -6,7 +6,7 @@ import SellerRequests from "./SellerRequests";
 import SellerAdvertise from "./SellerAdvertise";
 import { rpc, supabase } from "../../lib/supabase";
 import { loadMe, requireSession } from "../../lib/session";
-import { buyPlan } from "../../lib/checkout";
+import ShopPlans from "./ShopPlans";
 import { SAREE_COLORS, kindLabel } from "../../lib/config";
 import { dateIN, mediaUrl, paise, rupees } from "../../lib/format";
 import type { Me, Plan, TagRef } from "../../lib/types";
@@ -145,7 +145,7 @@ export default function SellerApp() {
             }}
           />
         )}
-        {tab === "requests" && <SellerRequests shopId={s.id} goPlan={() => go("plan")} flash={flash} />}
+        {tab === "requests" && <SellerRequests shopId={s.id} me={me} shopPhone={(s.phone as string) ?? null} planCode={data.plan.code} reload={reload} flash={flash} />}
         {tab === "sarees" && <Sarees data={data} reload={reload} flash={flash} go={go} />}
         {tab === "reviews" && <Reviews data={data} reload={reload} flash={flash} />}
         {tab === "advertise" && <SellerAdvertise shopId={s.id} flash={flash} />}
@@ -500,29 +500,11 @@ function Reviews({ data, reload, flash }: { data: MyShop; reload: () => Promise<
 }
 
 function Billing({ data, me, reload, flash }: { data: MyShop; me: Me; reload: () => Promise<void>; flash: (m: string) => void }) {
+  const approved = data.shop.status === "approved";
   const [plans, setPlans] = useState<Plan[]>([]);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     rpc<Plan[]>(supabase(), "list_plans").then(setPlans).catch(() => {});
   }, []);
-  const approved = data.shop.status === "approved";
-
-  async function buy(code: string) {
-    setErr(null);
-    setBusy(code);
-    try {
-      const r = await buyPlan(data.shop.id, code, { name: me.full_name ?? undefined, email: me.email, contact: (data.shop.phone as string) ?? undefined });
-      await reload();
-      flash(`Payment successful! Plan active until ${dateIN(r.ends_at)}.`);
-    } catch (e) {
-      const m = e instanceof Error ? e.message : "Payment failed.";
-      if (m !== "Payment cancelled.") setErr(m);
-    } finally {
-      setBusy(null);
-    }
-  }
-
   return (
     <div className="space-y-8">
       <div className="card flex flex-wrap items-center justify-between gap-3 p-5">
@@ -533,25 +515,8 @@ function Billing({ data, me, reload, flash }: { data: MyShop; me: Me; reload: ()
         </div>
         <p className="text-sm text-muted">{data.usage.products}/{data.usage.max_products} sarees · {data.usage.max_photos} shop photos</p>
       </div>
-      {!approved && <p className="rounded-xl bg-zari-100 p-3 text-sm text-zari-700">You can buy a plan once your shop is approved.</p>}
-      {err && <p className="rounded-xl bg-brand-50 p-3 text-sm text-brand-800" role="alert">{err}</p>}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {plans.map((p) => (
-          <div key={p.code} className={`card flex flex-col p-5 ${p.code === data.plan.code ? "ring-2 ring-brand-700" : ""}`}>
-            <p className="font-display text-xl">{p.name}</p>
-            <p className="mt-1"><span className="font-display text-3xl text-brand-800">₹{p.price_inr.toLocaleString("en-IN")}</span>{p.price_inr > 0 && <span className="text-xs text-muted"> / {p.duration_days} days</span>}</p>
-            <ul className="mt-3 flex-1 space-y-1 text-sm">{p.features.map((f) => <li key={f}>✓ {f}</li>)}</ul>
-            {p.price_inr > 0 ? (
-              <button className="btn-primary mt-4" disabled={!approved || !!busy} onClick={() => buy(p.code)}>
-                {busy === p.code ? "Opening payment…" : p.code === data.plan.code ? "Extend" : "Buy now"}
-              </button>
-            ) : (
-              <p className="mt-4 text-center text-xs text-muted">{p.code === data.plan.code ? "Your current plan" : "Included"}</p>
-            )}
-          </div>
-        ))}
-      </div>
-      <p className="text-xs text-muted">Secure payments by Razorpay — UPI, cards, netbanking and wallets. Prices include GST. Plans don't auto-renew. <a className="underline" href="/refund-policy">Refund policy</a>.</p>
+      <ShopPlans me={me} shopId={data.shop.id} shopPhone={(data.shop.phone as string) ?? null} currentCode={data.plan.code} approved={approved}
+        onPaid={async (m) => { await reload(); flash(m); }} />
       <div>
         <h3 className="text-xl">Payment history</h3>
         {data.payments.length === 0 ? <p className="mt-2 text-sm text-muted">No payments yet.</p> : (
