@@ -3,7 +3,8 @@ import ImageUploader from "./ImageUploader";
 import { rpc, supabase } from "../../lib/supabase";
 import { flushNotifications } from "../../lib/checkout";
 import { budgetLabel, dateIN, formatKm, mediaUrl, timeAgo } from "../../lib/format";
-import type { TagRef } from "../../lib/types";
+import ShopPlans from "./ShopPlans";
+import type { Me, TagRef } from "../../lib/types";
 
 type Item = {
   id: string; title: string; min_price: number | null; max_price: number | null; city: string; state: string | null;
@@ -17,11 +18,15 @@ type Data = {
   items: Item[];
 };
 
-export default function SellerRequests({ shopId, goPlan, flash }: { shopId: string; goPlan: () => void; flash: (m: string) => void }) {
+export default function SellerRequests({ shopId, me, shopPhone, planCode, reload, flash }: {
+  shopId: string; me: Me; shopPhone: string | null; planCode: string; reload: () => Promise<void>; flash: (m: string) => void;
+}) {
+  const [showPlans, setShowPlans] = useState(false);
   const [d, setD] = useState<Data | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [replying, setReplying] = useState<string | null>(null);
   const [zoom, setZoom] = useState<string | null>(null);
+  const paid = async (m: string) => { await reload(); await load(); setShowPlans(false); flash(m); };
   const load = useCallback(
     () => rpc<Data>(supabase(), "seller_requests", { p_shop: shopId }).then((x) => { setD(x); setErr(null); }).catch((e) => setErr(e.message)),
     [shopId],
@@ -47,6 +52,7 @@ export default function SellerRequests({ shopId, goPlan, flash }: { shopId: stri
 
   if (st.quota === 0)
     return (
+      <div className="space-y-6">
       <div className="relative overflow-hidden rounded-2xl">
         <ul className="pointer-events-none select-none space-y-3 blur-[3px]" aria-hidden>
           {[["Red Kanchipuram pattu with temple border", "₹15,000 – ₹25,000", "Hyderabad · 4.2 km"], ["Soft silk saree for a wedding", "₹6,000 – ₹10,000", "Anantapur · 11 km"], ["Pochampally ikat, 3 pieces", "₹3,000 – ₹5,000", "Dharmavaram · 2 km"]].map(([t, b, c]) => (
@@ -62,10 +68,15 @@ export default function SellerRequests({ shopId, goPlan, flash }: { shopId: stri
               <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
             </div>
             <h3 className="mt-3 text-xl">Custom requests are locked</h3>
-            <p className="mt-1.5 text-sm text-muted">Buyers near you are asking for sarees. The {st.plan_name} plan doesn't include these. Choose a plan to see and reply to them.</p>
-            <button className="btn-gold mt-4 w-full !py-3" onClick={goPlan}>See plans to unlock</button>
+            <p className="mt-1.5 text-sm text-muted">Buyers near you are asking for sarees. Your <strong>{st.plan_name}</strong> plan doesn't include these. Pick a plan below to see and reply to them.</p>
           </div>
         </div>
+      </div>
+      <section aria-labelledby="unlock-h">
+        <h3 id="unlock-h" className="text-xl">Choose a plan to unlock requests</h3>
+        <p className="mb-3 text-sm text-muted">You're on <strong>{st.plan_name}</strong>. Upgrade any time; it starts as soon as the payment goes through.</p>
+        <ShopPlans me={me} shopId={shopId} shopPhone={shopPhone} currentCode={planCode} approved={st.shop_approved} onPaid={paid} columns="sm:grid-cols-2 xl:grid-cols-4" />
+      </section>
       </div>
     );
 
@@ -92,9 +103,17 @@ export default function SellerRequests({ shopId, goPlan, flash }: { shopId: stri
             </>
           )}
         </div>
-        {st.quota != null && <button className="btn-gold shrink-0" onClick={goPlan}>Get unlimited requests</button>}
+        <button className="btn-gold shrink-0" onClick={() => setShowPlans((v) => !v)}>
+          {showPlans ? "Hide plans" : st.quota == null ? "Plans & billing" : left === 0 ? "Get more requests" : "Upgrade plan"}
+        </button>
       </div>
-      {err && <p className="rounded-xl bg-brand-50 p-3 text-sm text-brand-800" role="alert">{err} {/Upgrade/.test(err) && <button className="underline" onClick={goPlan}>See plans</button>}</p>}
+      {(showPlans || (st.quota != null && left === 0)) && (
+        <section aria-label="Plans">
+          {st.quota != null && left === 0 && <p className="mb-3 rounded-xl bg-zari-100 p-3 text-sm text-zari-700">You've used all {st.quota} requests this month. Upgrade to keep replying, or wait for next month's allowance.</p>}
+          <ShopPlans me={me} shopId={shopId} shopPhone={shopPhone} currentCode={planCode} approved={st.shop_approved} onPaid={paid} columns="sm:grid-cols-2 xl:grid-cols-4" />
+        </section>
+      )}
+      {err && <p className="rounded-xl bg-brand-50 p-3 text-sm text-brand-800" role="alert">{err} {/Upgrade/.test(err) && <button className="underline" onClick={() => setShowPlans(true)}>See plans</button>}</p>}
 
       {d.items.length === 0 ? (
         <div className="card p-8 text-center text-sm text-muted">
