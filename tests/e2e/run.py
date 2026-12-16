@@ -456,10 +456,15 @@ with sync_playwright() as p:
         reply = page.get_by_test_id("reply").first
         expect(reply).to_contain_text("₹14,500")
         expect(reply).to_contain_text("Ready now")
+        # contact is hidden until the buyer shortlists
+        assert reply.locator("a", has_text="WhatsApp").count() == 0
+        assert reply.locator("a", has_text="Call").count() == 0
+        page.once("dialog", lambda d: d.accept())
+        reply.get_by_role("button", name="☆ Shortlist").click()
+        expect(reply.get_by_text("★ Shortlisted")).to_be_visible()
         wa = urllib.parse.unquote(reply.locator("a", has_text="WhatsApp").get_attribute("href"))
         assert "wa.me/91" in wa and "Maroon pure pattu" in wa, wa
-        reply.get_by_role("button", name="☆ Shortlist").click()
-        expect(reply.get_by_role("button", name="★ Shortlisted")).to_be_visible()
+        assert reply.get_by_role("button", name="Not for me").count() == 0  # decision is final
         shot(page, "25-buyer-replies")
     _()
 

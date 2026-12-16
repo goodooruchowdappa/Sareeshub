@@ -137,6 +137,7 @@ export type BuyerStatus = {
   used: number;
   remaining: number | null;
   refunded?: number;
+  passes?: number;
   ends_at: string | null;
 };
 

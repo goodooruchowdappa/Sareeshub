@@ -141,7 +141,7 @@ export default function SellerRequests({ shopId, goPlan, flash }: { shopId: stri
               {r.my_response && replying !== r.id && (
                 <div className="mt-3 rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm">
                   <p className="font-semibold text-brand-800">
-                    Your reply {r.my_response.status === "shortlisted" ? "· ★ Shortlisted by the buyer" : r.my_response.status === "declined" ? "· Not chosen" : "· Sent"}
+                    Your reply {r.my_response.status === "shortlisted" ? "· ★ Shortlisted by the buyer" : r.my_response.status === "declined" ? "· Not chosen" : "· Sent — you can edit it until the buyer decides"}
                     {r.my_response.hidden && " · hidden by moderators"}
                   </p>
                   <p className="mt-1">{r.my_response.message}</p>
@@ -154,6 +154,8 @@ export default function SellerRequests({ shopId, goPlan, flash }: { shopId: stri
                   <button className="btn-primary" onClick={() => unlock(r.id)} disabled={r.full || (left !== null && left <= 0)}>
                     {r.full ? "Enough replies already" : left === null ? "Open & reply" : `Open & reply (uses 1 of ${left})`}
                   </button>
+                ) : r.my_response && r.my_response.status !== "sent" ? (
+                  <p className="text-xs text-muted">🔒 The buyer has decided, so this reply can no longer be edited.</p>
                 ) : replying !== r.id && (r.my_response || !r.full) ? (
                   <button className="btn-primary" onClick={() => setReplying(r.id)}>{r.my_response ? "Edit reply" : "Reply with photos & price"}</button>
                 ) : null}

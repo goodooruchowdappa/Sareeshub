@@ -2950,3 +2950,894 @@ grant execute on function public.me(), public.report_shop(uuid, text, text), pub
   public.close_request(uuid, text), public.create_request(jsonb), public.admin_create_shop(jsonb, text),
   public.admin_transfer_shop(uuid, text), public.admin_reports(text), public.admin_overview(), public.admin_resolve_report(uuid, text, text)
   to authenticated, service_role;
+
+
+-- ===== 20261107000006_advertisements.sql =====
+-- Sarees Hub — Advertisement / flying-bird banner feature.
+-- One active ad at a time (image, text, link). Admin manages via RPC.
+
+-- ─────────────────────────────── Table ───────────────────────────────
+create table if not exists public.advertisements (
+  id          uuid primary key default gen_random_uuid(),
+  image_url   text,              -- storage path in "media" bucket, e.g. "ads/banner.jpg"
+  text        text,              -- caption shown on the banner
+  link        text,              -- click-through URL
+  active      boolean not null default true,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+-- Keep only one row (we upsert into id = well-known singleton)
+-- RLS: table is not reachable via REST — only through RPC functions below.
+alter table public.advertisements enable row level security;
+-- No SELECT/INSERT/UPDATE/DELETE policies — all access goes through SECURITY DEFINER functions.
+
+-- ─────────────────────────────── RPC: public read ────────────────────
+-- Returns the single active ad, or null fields if none.
+create or replace function public.get_active_ad()
+returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(
+    (select jsonb_build_object(
+       'id',        a.id,
+       'image_url', a.image_url,
+       'text',      a.text,
+       'link',      a.link
+     )
+     from public.advertisements a
+     where a.active = true
+     order by a.updated_at desc
+     limit 1),
+    'null'::jsonb
+  )
+$$;
+
+-- ─────────────────────────────── RPC: admin upsert ───────────────────
+-- Creates or replaces the advertisement (keeps only one active row).
+create or replace function public.admin_upsert_ad(
+  p_image_url text default null,
+  p_text      text default null,
+  p_link      text default null,
+  p_active    boolean default true
+) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  _uid uuid := public.require_admin();
+  _row public.advertisements;
+begin
+  -- Deactivate all existing ads then insert fresh (simple single-ad model)
+  update public.advertisements set active = false, updated_at = now() where active = true;
+
+  if p_active then
+    insert into public.advertisements (image_url, text, link, active, updated_at)
+    values (
+      public.nz(p_image_url),
+      public.nz(p_text),
+      public.nz(p_link),
+      true,
+      now()
+    )
+    returning * into _row;
+
+    return jsonb_build_object(
+      'id',        _row.id,
+      'image_url', _row.image_url,
+      'text',      _row.text,
+      'link',      _row.link,
+      'active',    _row.active
+    );
+  end if;
+
+  return jsonb_build_object('active', false);
+end $$;
+
+-- ─────────────────────────────── Grants ──────────────────────────────
+grant execute on function public.get_active_ad()         to anon, authenticated;
+grant execute on function public.admin_upsert_ad(text, text, text, boolean) to authenticated;
+
+
+-- ===== 20261212000001_ad_requests.sql =====
+-- Sarees Hub — sellers can request the flying-bird advertisement; admin approves.
+create table if not exists public.ad_requests (
+  id          uuid primary key default gen_random_uuid(),
+  shop_id     uuid not null references public.shops(id) on delete cascade,
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  text        text,
+  image_url   text,
+  link        text not null,
+  status      text not null default 'pending' check (status in ('pending','approved','rejected')),
+  admin_note  text,
+  created_at  timestamptz not null default now(),
+  reviewed_at timestamptz
+);
+create index if not exists ad_requests_status_idx on public.ad_requests (status, created_at desc);
+alter table public.ad_requests enable row level security;
+-- No policies: all access goes through the SECURITY DEFINER functions below.
+
+-- Seller: send an ad request for one of their own shops.
+create or replace function public.submit_ad_request(p_shop uuid, p_text text, p_image_url text, p_link text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  _uid uuid := public.require_user();
+  _link text := public.nz(p_link);
+  _id uuid;
+begin
+  if not exists (select 1 from public.shops where id = p_shop and owner_id = _uid) then
+    raise exception 'This is not your shop.' using errcode = '42501';
+  end if;
+  if _link is null or _link !~* '^https?://' then
+    raise exception 'Add the full link, starting with https://';
+  end if;
+  if public.nz(p_text) is null and public.nz(p_image_url) is null then
+    raise exception 'Add a short text or an image for your advertisement.';
+  end if;
+  if (select count(*) from public.ad_requests where user_id = _uid and status = 'pending') >= 3 then
+    raise exception 'You already have 3 requests waiting. Please wait for approval.';
+  end if;
+  insert into public.ad_requests (shop_id, user_id, text, image_url, link)
+  values (p_shop, _uid, left(public.nz(p_text), 80), public.nz(p_image_url), left(_link, 500))
+  returning id into _id;
+  return jsonb_build_object('id', _id, 'status', 'pending');
+end $$;
+
+-- Seller: their own requests.
+create or replace function public.my_ad_requests(p_shop uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'text', r.text, 'image_url', r.image_url, 'link', r.link,
+           'status', r.status, 'admin_note', r.admin_note, 'created_at', r.created_at) order by r.created_at desc), '[]'::jsonb)
+  from public.ad_requests r
+  where r.shop_id = p_shop and r.user_id = auth.uid()
+$$;
+
+-- Admin: list and decide.
+create or replace function public.admin_list_ad_requests(p_status text default 'pending')
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.require_admin();
+  return coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'shop_name', s.name, 'city', s.city, 'text', r.text,
+           'image_url', r.image_url, 'link', r.link, 'status', r.status, 'admin_note', r.admin_note, 'created_at', r.created_at)
+           order by r.created_at desc)
+         from public.ad_requests r join public.shops s on s.id = r.shop_id
+         where (p_status is null or r.status = p_status)), '[]'::jsonb);
+end $$;
+
+-- Approving makes it the live bird ad (same single-ad model as admin_upsert_ad).
+create or replace function public.admin_review_ad_request(p_id uuid, p_approve boolean, p_note text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare _r public.ad_requests;
+begin
+  perform public.require_admin();
+  select * into _r from public.ad_requests where id = p_id;
+  if not found then raise exception 'Request not found.'; end if;
+  update public.ad_requests
+     set status = case when p_approve then 'approved' else 'rejected' end,
+         admin_note = public.nz(p_note), reviewed_at = now()
+   where id = p_id;
+  if p_approve then
+    update public.advertisements set active = false, updated_at = now() where active = true;
+    insert into public.advertisements (image_url, text, link, active, updated_at)
+    values (_r.image_url, _r.text, _r.link, true, now());
+  end if;
+  return jsonb_build_object('id', p_id, 'status', case when p_approve then 'approved' else 'rejected' end);
+end $$;
+
+grant execute on function public.submit_ad_request(uuid, text, text, text) to authenticated;
+grant execute on function public.my_ad_requests(uuid) to authenticated;
+grant execute on function public.admin_list_ad_requests(text) to authenticated;
+grant execute on function public.admin_review_ad_request(uuid, boolean, text) to authenticated;
+
+
+-- ===== 20261212000002_notifications_admin.sql =====
+-- SareesHub — welcome + "waiting for approval" notifications, admin bulk / individual / offer notifications.
+
+-- 1) Welcome notification for every new account.
+create or replace function public.welcome_new_user() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.notifications (user_id, kind, title, body, link, emailed_at)
+  values (new.id, 'welcome', 'Welcome to SareesHub',
+          'Find saree shops and weavers near you, or send a custom saree request. Selling sarees? Register your shop for free.',
+          '/', now());
+  return new;
+end $$;
+drop trigger if exists on_auth_user_welcome on auth.users;
+create trigger on_auth_user_welcome after insert on auth.users
+  for each row execute function public.welcome_new_user();
+
+-- 2) Tell the seller their shop is waiting for approval (admins were already told).
+create or replace function public.on_shop_change() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.status = 'pending' and not public.is_admin() then
+      perform public.notify_admins('shop_pending', 'New shop waiting for approval', new.name || ' · ' || new.city, '/admin?tab=pending');
+      perform public.notify(new.owner_id, 'shop_received', 'We received your shop',
+        new.name || ' is waiting for approval. We usually check within a day. Meanwhile, add your best sarees.', '/seller?shop=' || new.id);
+    end if;
+    return null;
+  end if;
+  if new.status is distinct from old.status and not new.unclaimed then
+    if new.status = 'approved' and old.status in ('pending', 'rejected') then
+      perform public.notify(new.owner_id, 'shop_approved', 'Your shop is live on SareesHub 🎉',
+        new.name || ' is now on the map. Add your best sarees and share your shop link.', '/seller?shop=' || new.id);
+    elsif new.status = 'rejected' then
+      perform public.notify(new.owner_id, 'shop_rejected', 'Your shop needs a few changes',
+        coalesce(new.review_note, 'Please check your details and resubmit.'), '/seller?shop=' || new.id || '&tab=details');
+    elsif new.status = 'suspended' then
+      perform public.notify(new.owner_id, 'shop_suspended', 'Your listing is hidden',
+        coalesce(new.review_note, 'Please contact us.'), '/seller?shop=' || new.id);
+    elsif new.status = 'pending' and old.status = 'rejected' then
+      perform public.notify_admins('shop_pending', 'Shop resubmitted for approval', new.name || ' · ' || new.city, '/admin?tab=pending');
+      perform public.notify(new.owner_id, 'shop_received', 'We received your changes',
+        new.name || ' is waiting for approval again. We usually check within a day.', '/seller?shop=' || new.id);
+    end if;
+  end if;
+  if new.pending_changes is not null and old.pending_changes is null then
+    perform public.notify_admins('shop_changes', 'Shop change request', new.name, '/admin?tab=changes');
+  end if;
+  return null;
+end $$;
+
+-- 3) Admin sends: one person, everyone, sellers, buyers, sellers on a plan, sellers waiting for approval.
+create table if not exists public.broadcasts (
+  id          uuid primary key default gen_random_uuid(),
+  sent_by     uuid references auth.users(id) on delete set null,
+  audience    text not null,
+  detail      text,
+  title       text not null,
+  body        text,
+  link        text,
+  recipients  integer not null default 0,
+  created_at  timestamptz not null default now()
+);
+alter table public.broadcasts enable row level security;
+
+-- Who would get it? (shared by the count preview and the send)
+create or replace function public.audience_users(p_audience text, p_detail text)
+returns setof uuid language plpgsql stable security definer set search_path = '' as $$
+begin
+  if p_audience = 'user' then
+    return query select id from public.profiles where email = lower(trim(p_detail));
+  elsif p_audience = 'all' then
+    return query select id from public.profiles;
+  elsif p_audience = 'sellers' then
+    return query select distinct owner_id from public.shops where not unclaimed;
+  elsif p_audience = 'buyers' then
+    return query select id from public.profiles p where not exists (select 1 from public.shops s where s.owner_id = p.id and not s.unclaimed);
+  elsif p_audience = 'pending_sellers' then
+    return query select distinct owner_id from public.shops where status = 'pending' and not unclaimed;
+  elsif p_audience = 'plan' then
+    return query select distinct s.owner_id from public.shops s
+      where not s.unclaimed and (public.shop_plan(s.id)).code = p_detail;
+  else
+    raise exception 'Unknown audience.';
+  end if;
+end $$;
+
+create or replace function public.admin_audience_count(p_audience text, p_detail text default null)
+returns integer language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.require_admin();
+  return (select count(*) from public.audience_users(p_audience, p_detail));
+end $$;
+
+create or replace function public.admin_send_notification(
+  p_audience text, p_detail text, p_title text, p_body text, p_link text default null, p_email boolean default false)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  _uid uuid := public.require_admin();
+  _title text := left(public.nz(p_title), 120);
+  _body text := left(public.nz(p_body), 400);
+  _link text := public.nz(p_link);
+  _n integer;
+begin
+  if _title is null then raise exception 'Add a title.'; end if;
+  if _link is not null and (_link !~ '^/' or _link ~ '^//' or _link ~ '://') then
+    raise exception 'The link must start with / (a page on this site), for example /seller?tab=plan';
+  end if;
+  insert into public.notifications (user_id, kind, title, body, link, emailed_at)
+  select u, 'announcement', _title, _body, _link, case when p_email then null else now() end
+  from public.audience_users(p_audience, p_detail) u;
+  get diagnostics _n = row_count;
+  if _n = 0 then raise exception 'No one matches this audience.'; end if;
+  insert into public.broadcasts (sent_by, audience, detail, title, body, link, recipients)
+  values (_uid, p_audience, public.nz(p_detail), _title, _body, _link, _n);
+  return jsonb_build_object('sent', _n);
+end $$;
+
+create or replace function public.admin_broadcasts(p_limit integer default 30)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.require_admin();
+  return coalesce((select jsonb_agg(to_jsonb(b) - 'sent_by' order by b.created_at desc)
+                   from (select * from public.broadcasts order by created_at desc limit least(greatest(p_limit, 1), 100)) b), '[]'::jsonb);
+end $$;
+
+revoke all on function public.audience_users(text, text) from public, anon, authenticated;
+revoke all on function public.admin_audience_count(text, text) from public, anon;
+revoke all on function public.admin_send_notification(text, text, text, text, text, boolean) from public, anon;
+revoke all on function public.admin_broadcasts(integer) from public, anon;
+grant execute on function public.admin_audience_count(text, text) to authenticated;
+grant execute on function public.admin_send_notification(text, text, text, text, text, boolean) to authenticated;
+grant execute on function public.admin_broadcasts(integer) to authenticated;
+
+
+-- ===== 20261213000001_google_reviews.sql =====
+-- Google reviews imported by admin + review source.
+-- Imported reviews have no buyer account: user_id becomes nullable, author_name holds the Google name.
+alter table public.reviews alter column user_id drop not null;
+alter table public.reviews add column if not exists source text not null default 'site' check (source in ('site','google'));
+alter table public.reviews add column if not exists author_name text check (length(author_name) <= 80);
+create index if not exists reviews_source_idx on public.reviews (shop_id, source);
+
+-- Imported reviews must not notify the seller as if a buyer had just posted.
+create or replace function public.on_review_insert() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare _s public.shops;
+begin
+  if new.source <> 'site' then return null; end if;
+  select * into _s from public.shops where id = new.shop_id;
+  if not _s.unclaimed then
+    perform public.notify(_s.owner_id, 'review_new', 'New ' || new.rating || '★ review for ' || _s.name,
+      left(coalesce(new.comment, ''), 120), '/seller?shop=' || _s.id || '&tab=reviews');
+  end if;
+  return null;
+end $$;
+
+-- Shop page payload: show the Google author name and the review source.
+create or replace function public.get_shop_base(p_slug text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  _s public.shops;
+  _uid uuid := auth.uid();
+  _pl public.plans;
+begin
+  select * into _s from public.shops where slug = p_slug;
+  if not found then return null; end if;
+  if _s.status <> 'approved' and _s.owner_id is distinct from _uid and not public.is_admin() then
+    return null;
+  end if;
+  _pl := public.shop_plan(_s.id);
+  return jsonb_build_object(
+    'shop', jsonb_build_object(
+      'id', _s.id, 'slug', _s.slug, 'name', _s.name, 'kind', _s.kind, 'tagline', _s.tagline,
+      'description', _s.description, 'owner_name', _s.owner_name, 'phone', _s.phone,
+      'whatsapp', _s.whatsapp, 'email', _s.email, 'website', _s.website, 'instagram', _s.instagram,
+      'hours', _s.hours, 'established_year', _s.established_year, 'address_line', _s.address_line,
+      'landmark', _s.landmark, 'locality', _s.locality, 'city', _s.city, 'district', _s.district,
+      'state', _s.state, 'country', _s.country, 'country_code', _s.country_code,
+      'postal_code', _s.postal_code, 'lat', _s.lat, 'lng', _s.lng, 'photos', to_jsonb(_s.photos),
+      'status', _s.status, 'rating_avg', _s.rating_avg, 'rating_count', _s.rating_count,
+      'approved_at', _s.approved_at, 'updated_at', _s.updated_at,
+      'featured', coalesce(_pl.featured, false), 'plan_name', _pl.name,
+      'tags', public.tag_list(array(select tag_id from public.shop_tags where shop_id = _s.id))),
+    'products', coalesce((select jsonb_agg(public.product_card(p) order by p.created_at desc)
+                          from public.products p where p.shop_id = _s.id and p.active), '[]'::jsonb),
+    'reviews', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'id', r.id, 'rating', r.rating, 'comment', r.comment, 'created_at', r.created_at,
+               'author', coalesce(r.author_name, public.reviewer_name(pr.full_name, pr.email)), 'avatar', pr.avatar_url, 'source', r.source,
+               'seller_reply', r.seller_reply, 'replied_at', r.replied_at)
+             order by r.created_at desc)
+      from (select * from public.reviews where shop_id = _s.id and not hidden
+            order by created_at desc limit 50) r
+      left join public.profiles pr on pr.id = r.user_id), '[]'::jsonb),
+    'rating_breakdown', (select jsonb_object_agg(g, (select count(*) from public.reviews r
+                                                      where r.shop_id = _s.id and not r.hidden and r.rating = g))
+                         from generate_series(1, 5) g),
+    'nearby', coalesce((
+      select jsonb_agg(x.card order by x.d)
+      from (select public.shop_card(n, _s.lat, _s.lng) as card, public.distance_km(_s.lat, _s.lng, n.lat, n.lng) as d
+            from public.shops n where n.status = 'approved' and n.id <> _s.id
+              and n.lat between _s.lat - 1 and _s.lat + 1 and n.lng between _s.lng - 1 and _s.lng + 1
+            order by d limit 6) x), '[]'::jsonb)
+  );
+end $$;
+
+-- Admin: import reviews (e.g. copied from the shop's Google Maps page) for one shop.
+-- p_items: [{author, rating, comment, date (YYYY-MM-DD, optional)}]. Duplicates are skipped.
+create or replace function public.admin_import_reviews(p_shop uuid, p_items jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  _it jsonb; _n integer := 0; _skip integer := 0;
+  _author text; _rating integer; _comment text; _date timestamptz;
+begin
+  perform public.require_admin();
+  if not exists (select 1 from public.shops where id = p_shop) then raise exception 'Shop not found.'; end if;
+  if jsonb_typeof(p_items) <> 'array' then raise exception 'Nothing to import.'; end if;
+  if jsonb_array_length(p_items) > 200 then raise exception 'Import at most 200 reviews at a time.'; end if;
+  for _it in select * from jsonb_array_elements(p_items) loop
+    _author := left(trim(coalesce(_it ->> 'author', '')), 80);
+    _comment := left(public.nz(_it ->> 'comment'), 1000);
+    begin _rating := (_it ->> 'rating')::integer; exception when others then _rating := null; end;
+    begin _date := coalesce(nullif(_it ->> 'date', '')::timestamptz, now()); exception when others then _date := now(); end;
+    if length(_author) < 2 or _rating is null or _rating not between 1 and 5 then _skip := _skip + 1; continue; end if;
+    if exists (select 1 from public.reviews where shop_id = p_shop and source = 'google'
+               and author_name = _author and coalesce(comment, '') = coalesce(_comment, '')) then
+      _skip := _skip + 1; continue;
+    end if;
+    insert into public.reviews (shop_id, user_id, rating, comment, source, author_name, created_at)
+    values (p_shop, null, _rating, _comment, 'google', _author, least(_date, now()));
+    _n := _n + 1;
+  end loop;
+  return jsonb_build_object('imported', _n, 'skipped', _skip);
+end $$;
+
+create or replace function public.admin_shop_google_reviews(p_shop uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.require_admin();
+  return coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'author', r.author_name, 'rating', r.rating,
+           'comment', r.comment, 'created_at', r.created_at, 'hidden', r.hidden) order by r.created_at desc)
+         from public.reviews r where r.shop_id = p_shop and r.source = 'google'), '[]'::jsonb);
+end $$;
+
+create or replace function public.admin_delete_imported_review(p_review uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_admin();
+  delete from public.reviews where id = p_review and source = 'google';
+  if not found then raise exception 'Only imported Google reviews can be deleted here.'; end if;
+end $$;
+
+-- Admin reviews list: show imported author names and the source.
+create or replace function public.admin_reviews(p_hidden boolean default null, p_q text default null,
+                                                 p_limit integer default 50, p_offset integer default 0)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.require_admin();
+  return (
+    with rows as (
+      select r.*, s.name as shop_name, s.slug as shop_slug, pr.email, pr.full_name
+      from public.reviews r join public.shops s on s.id = r.shop_id
+      left join public.profiles pr on pr.id = r.user_id
+      where (p_hidden is null or r.hidden = p_hidden)
+        and (public.nz(p_q) is null or r.comment ilike '%' || p_q || '%' or s.name ilike '%' || p_q || '%')
+    )
+    select jsonb_build_object('total', (select count(*) from rows),
+      'items', coalesce((select jsonb_agg(jsonb_build_object(
+          'id', x.id, 'rating', x.rating, 'comment', x.comment, 'hidden', x.hidden, 'hidden_reason', x.hidden_reason,
+          'created_at', x.created_at, 'shop_name', x.shop_name, 'shop_slug', x.shop_slug,
+          'author', coalesce(x.author_name, x.full_name, x.email), 'email', x.email, 'source', x.source,
+          'seller_reply', x.seller_reply)
+          order by x.created_at desc)
+        from (select * from rows order by created_at desc
+              limit least(greatest(p_limit, 1), 200) offset greatest(p_offset, 0)) x), '[]'::jsonb))
+  );
+end $$;
+
+revoke all on function public.admin_import_reviews(uuid, jsonb), public.admin_shop_google_reviews(uuid),
+  public.admin_delete_imported_review(uuid) from public, anon;
+grant execute on function public.admin_import_reviews(uuid, jsonb), public.admin_shop_google_reviews(uuid),
+  public.admin_delete_imported_review(uuid) to authenticated;
+
+
+-- ===== 20261213000002_reviews_bulk.sql =====
+-- Admin: bulk-import reviews for many shops from a spreadsheet.
+-- Each item: {row, shop, author, rating, comment, date}. "shop" is the shop's page slug, exact name, or phone number.
+create or replace function public.admin_import_reviews_bulk(p_items jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  _it jsonb; _n integer := 0; _skip integer := 0; _errs jsonb := '[]'::jsonb;
+  _key text; _digits text; _shop uuid; _cnt integer; _row integer;
+  _author text; _rating integer; _comment text; _date timestamptz;
+begin
+  perform public.require_admin();
+  if jsonb_typeof(p_items) <> 'array' then raise exception 'Nothing to import.'; end if;
+  if jsonb_array_length(p_items) > 1000 then raise exception 'Import at most 1000 rows at a time.'; end if;
+  for _it in select * from jsonb_array_elements(p_items) loop
+    _row := coalesce((_it ->> 'row')::integer, 0);
+    _key := lower(trim(coalesce(_it ->> 'shop', '')));
+    _author := left(trim(coalesce(_it ->> 'author', '')), 80);
+    _comment := left(public.nz(_it ->> 'comment'), 1000);
+    begin _rating := round((_it ->> 'rating')::numeric)::integer; exception when others then _rating := null; end;
+    begin _date := coalesce(nullif(_it ->> 'date', '')::timestamptz, now()); exception when others then _date := now(); end;
+    _shop := null;
+    if _key = '' then _errs := _errs || jsonb_build_object('row', _row, 'reason', 'Shop is empty'); continue; end if;
+    if length(_author) < 2 then _errs := _errs || jsonb_build_object('row', _row, 'reason', 'Reviewer name missing'); continue; end if;
+    if _rating is null or _rating not between 1 and 5 then _errs := _errs || jsonb_build_object('row', _row, 'reason', 'Stars must be 1 to 5'); continue; end if;
+    -- Match: slug, then exact name, then phone (last 10 digits).
+    select count(*), min(id::text)::uuid into _cnt, _shop from public.shops where lower(slug) = _key;
+    if _cnt = 0 then
+      select count(*), min(id::text)::uuid into _cnt, _shop from public.shops where lower(trim(name)) = _key;
+    end if;
+    if _cnt = 0 then
+      _digits := right(regexp_replace(_key, '\D', '', 'g'), 10);
+      if length(_digits) = 10 then
+        select count(*), min(id::text)::uuid into _cnt, _shop from public.shops
+        where right(regexp_replace(coalesce(phone, ''), '\D', '', 'g'), 10) = _digits
+           or right(regexp_replace(coalesce(whatsapp, ''), '\D', '', 'g'), 10) = _digits;
+      end if;
+    end if;
+    if _cnt = 0 then _errs := _errs || jsonb_build_object('row', _row, 'reason', 'Shop not found: ' || left(_it ->> 'shop', 60)); continue; end if;
+    if _cnt > 1 then _errs := _errs || jsonb_build_object('row', _row, 'reason', 'More than one shop matches: ' || left(_it ->> 'shop', 60) || ' (use the page slug)'); continue; end if;
+    if exists (select 1 from public.reviews where shop_id = _shop and source = 'google'
+               and author_name = _author and coalesce(comment, '') = coalesce(_comment, '')) then
+      _skip := _skip + 1; continue;
+    end if;
+    insert into public.reviews (shop_id, user_id, rating, comment, source, author_name, created_at)
+    values (_shop, null, _rating, _comment, 'google', _author, least(_date, now()));
+    _n := _n + 1;
+  end loop;
+  return jsonb_build_object('imported', _n, 'duplicates', _skip, 'errors', _errs);
+end $$;
+
+revoke all on function public.admin_import_reviews_bulk(jsonb) from public, anon;
+grant execute on function public.admin_import_reviews_bulk(jsonb) to authenticated;
+
+
+-- ===== 20261214000001_security_hardening.sql =====
+-- Security hardening. Safe to run more than once; does not change any behaviour for normal use.
+
+-- 1) Shop website must be an http(s) link (blocks javascript: links saved by a malicious seller).
+update public.shops set website = 'https://' || trim(website)
+  where website is not null and trim(website) <> '' and trim(website) !~* '^[a-z][a-z0-9+.-]*:';
+update public.shops set website = null
+  where website is not null and website !~* '^https?://';
+alter table public.shops drop constraint if exists shops_website_http;
+alter table public.shops add constraint shops_website_http check (website is null or website ~* '^https?://');
+
+-- 2) Pending change requests may carry a website too: drop unsafe ones.
+update public.shops set pending_changes = pending_changes - 'website'
+  where pending_changes ? 'website' and coalesce(pending_changes ->> 'website', '') !~* '^https?://';
+
+-- 3) Functions added after the first lock-down were still executable by "public"/anon. Lock them to signed-in users.
+do $$
+declare f regprocedure;
+begin
+  for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public'
+             and (p.proname like 'admin\_%' or p.proname in ('submit_ad_request', 'my_ad_requests'))
+  loop
+    execute format('revoke all on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated, service_role', f);
+  end loop;
+  -- Trigger / internal functions must never be callable through the API.
+  for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public'
+             and p.proname in ('welcome_new_user', 'on_shop_change', 'on_review_insert', 'handle_new_user', 'refresh_shop_rating')
+  loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+  end loop;
+end $$;
+
+-- 4) Anything created from now on is private until a migration grants it explicitly.
+alter default privileges in schema public revoke execute on functions from public, anon;
+
+
+-- ===== 20261214000002_web_push.sql =====
+-- SareesHub — browser push notifications (free web push).
+-- Run once in the Supabase SQL editor. Safe to re-run.
+
+-- 1) Devices that allowed alerts. Nobody can read this table directly; only the functions below touch it.
+create table if not exists public.push_subscriptions (
+  endpoint    text primary key,
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  p256dh      text not null,
+  auth        text not null,
+  user_agent  text,
+  created_at  timestamptz not null default now()
+);
+create index if not exists push_subscriptions_user_idx on public.push_subscriptions (user_id);
+alter table public.push_subscriptions enable row level security;
+revoke all on table public.push_subscriptions from public, anon, authenticated;
+
+-- 2) Which notifications have already been pushed. Old ones are marked done so nobody gets a flood.
+alter table public.notifications add column if not exists pushed_at timestamptz;
+update public.notifications set pushed_at = now() where pushed_at is null;
+create index if not exists notifications_push_idx on public.notifications (created_at) where pushed_at is null;
+
+-- 3) Signed-in user turns alerts on / off for this device.
+create or replace function public.save_push_subscription(p_endpoint text, p_p256dh text, p_auth text, p_ua text default null)
+returns void language plpgsql security definer set search_path = '' as $$
+declare _uid uuid := public.require_user();
+begin
+  if p_endpoint is null or p_endpoint !~ '^https://' or length(p_endpoint) > 1000
+     or public.nz(p_p256dh) is null or public.nz(p_auth) is null or length(p_p256dh) > 200 or length(p_auth) > 100 then
+    raise exception 'Invalid push subscription.';
+  end if;
+  insert into public.push_subscriptions (endpoint, user_id, p256dh, auth, user_agent)
+  values (p_endpoint, _uid, p_p256dh, p_auth, left(p_ua, 300))
+  on conflict (endpoint) do update
+    set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, user_agent = excluded.user_agent;
+  -- Do not push the backlog the moment someone turns alerts on.
+  update public.notifications set pushed_at = now() where user_id = _uid and pushed_at is null;
+end $$;
+
+create or replace function public.delete_push_subscription(p_endpoint text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare _uid uuid := public.require_user();
+begin
+  delete from public.push_subscriptions where endpoint = p_endpoint and user_id = _uid;
+end $$;
+
+-- 4) Server only: hand out unsent notifications together with the devices to send them to.
+create or replace function public.notifications_to_push(p_limit integer default 100)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare _out jsonb;
+begin
+  with picked as (
+    select n.id from public.notifications n
+    where n.pushed_at is null and n.read_at is null and n.created_at > now() - interval '2 hours'
+      and exists (select 1 from public.push_subscriptions s where s.user_id = n.user_id)
+    order by n.created_at limit least(greatest(p_limit, 1), 200) for update skip locked
+  ), upd as (
+    update public.notifications n set pushed_at = now() from picked where n.id = picked.id returning n.*
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'title', u.title, 'body', u.body, 'link', u.link,
+                                               'endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth)), '[]'::jsonb)
+  into _out from upd u join public.push_subscriptions s on s.user_id = u.user_id;
+  return _out;
+end $$;
+
+-- Server only: forget devices that no longer exist (the browser told us 404 / 410).
+create or replace function public.delete_push_endpoints(p_endpoints text[])
+returns void language sql security definer set search_path = '' as $$
+  delete from public.push_subscriptions where endpoint = any(p_endpoints);
+$$;
+
+revoke all on function public.save_push_subscription(text, text, text, text) from public, anon;
+revoke all on function public.delete_push_subscription(text) from public, anon;
+revoke all on function public.notifications_to_push(integer) from public, anon, authenticated;
+revoke all on function public.delete_push_endpoints(text[]) from public, anon, authenticated;
+grant execute on function public.save_push_subscription(text, text, text, text) to authenticated;
+grant execute on function public.delete_push_subscription(text) to authenticated;
+grant execute on function public.notifications_to_push(integer) to service_role;
+grant execute on function public.delete_push_endpoints(text[]) to service_role;
+
+
+-- ===== 20261214000003_notify_pick.sql =====
+-- SareesHub — notifications: pick people by search, free-plan sellers/buyers, buyers on a plan.
+-- Run once in the Supabase SQL editor. Safe to re-run.
+
+create or replace function public.audience_users(p_audience text, p_detail text)
+returns setof uuid language plpgsql stable security definer set search_path = '' as $$
+declare _ids uuid[];
+begin
+  if p_audience = 'user' then
+    return query select id from public.profiles where email = lower(trim(p_detail));
+  elsif p_audience = 'picked' then
+    begin
+      _ids := string_to_array(coalesce(p_detail, ''), ',')::uuid[];
+    exception when others then
+      raise exception 'Pick the people again.';
+    end;
+    if coalesce(array_length(_ids, 1), 0) > 500 then raise exception 'Pick at most 500 people.'; end if;
+    return query select id from public.profiles where id = any(_ids);
+  elsif p_audience = 'all' then
+    return query select id from public.profiles;
+  elsif p_audience = 'sellers' then
+    return query select distinct owner_id from public.shops where not unclaimed;
+  elsif p_audience = 'buyers' then
+    return query select id from public.profiles p where not exists (select 1 from public.shops s where s.owner_id = p.id and not s.unclaimed);
+  elsif p_audience = 'pending_sellers' then
+    return query select distinct owner_id from public.shops where status = 'pending' and not unclaimed;
+  elsif p_audience = 'plan' then
+    return query select distinct s.owner_id from public.shops s
+      where not s.unclaimed and (public.shop_plan(s.id)).code = p_detail;
+  elsif p_audience = 'free_sellers' then
+    return query select distinct s.owner_id from public.shops s
+      where not s.unclaimed and (public.shop_plan(s.id)).code = 'free';
+  elsif p_audience = 'free_buyers' then
+    return query select p.id from public.profiles p where (public.buyer_plan(p.id)).code = 'buyer_free';
+  elsif p_audience = 'buyer_plan' then
+    return query select p.id from public.profiles p where (public.buyer_plan(p.id)).code = p_detail;
+  else
+    raise exception 'Unknown audience.';
+  end if;
+end $$;
+
+-- Search people by name, email or shop name (for the tick-box picker).
+create or replace function public.admin_search_people(p_q text)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare _q text := replace(replace(replace(lower(trim(coalesce(p_q, ''))), '\', '\\'), '%', '\%'), '_', '\_');
+begin
+  perform public.require_admin();
+  if length(_q) < 2 then return '[]'::jsonb; end if;
+  return coalesce((
+    select jsonb_agg(to_jsonb(r))
+    from (
+      select p.id, p.email, p.full_name,
+             coalesce((select array_agg(s.name order by s.name) from public.shops s where s.owner_id = p.id and not s.unclaimed), '{}') as shops
+      from public.profiles p
+      where p.email ilike '%' || _q || '%' or p.full_name ilike '%' || _q || '%'
+         or exists (select 1 from public.shops s where s.owner_id = p.id and not s.unclaimed and s.name ilike '%' || _q || '%')
+      order by p.email
+      limit 25
+    ) r), '[]'::jsonb);
+end $$;
+
+-- Same as before, but a picked list is stored in the history as a count instead of a long list of ids.
+create or replace function public.admin_send_notification(
+  p_audience text, p_detail text, p_title text, p_body text, p_link text default null, p_email boolean default false)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  _uid uuid := public.require_admin();
+  _title text := left(public.nz(p_title), 120);
+  _body text := left(public.nz(p_body), 400);
+  _link text := public.nz(p_link);
+  _n integer;
+begin
+  if _title is null then raise exception 'Add a title.'; end if;
+  if _link is not null and (_link !~ '^/' or _link ~ '^//' or _link ~ '://') then
+    raise exception 'The link must start with / (a page on this site), for example /seller?tab=plan';
+  end if;
+  insert into public.notifications (user_id, kind, title, body, link, emailed_at)
+  select u, 'announcement', _title, _body, _link, case when p_email then null else now() end
+  from public.audience_users(p_audience, p_detail) u;
+  get diagnostics _n = row_count;
+  if _n = 0 then raise exception 'No one matches this audience.'; end if;
+  insert into public.broadcasts (sent_by, audience, detail, title, body, link, recipients)
+  values (_uid, p_audience, case when p_audience = 'picked' then null else public.nz(p_detail) end, _title, _body, _link, _n);
+  return jsonb_build_object('sent', _n);
+end $$;
+
+revoke all on function public.audience_users(text, text) from public, anon, authenticated;
+revoke all on function public.admin_search_people(text) from public, anon;
+revoke all on function public.admin_send_notification(text, text, text, text, text, boolean) from public, anon;
+grant execute on function public.admin_search_people(text) to authenticated;
+grant execute on function public.admin_send_notification(text, text, text, text, text, boolean) to authenticated;
+
+
+-- ===== 20261216000001_reply_lock_and_passes.sql =====
+-- Custom requests: contact unlocks only after shortlisting, decisions are final, and request passes can be bought repeatedly.
+-- Safe to run more than once.
+
+-- 1) Buyer sees a seller's phone / WhatsApp only once the reply is shortlisted.
+create or replace function public.get_request(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  _r public.custom_requests;
+  _admin boolean := public.is_admin();
+begin
+  perform public.require_user();
+  select * into _r from public.custom_requests where id = p_id;
+  if not found or (_r.user_id <> auth.uid() and not _admin) then raise exception 'Request not found.'; end if;
+  if _r.user_id = auth.uid() then
+    update public.request_responses set seen_by_buyer = true where request_id = p_id and not seen_by_buyer;
+  end if;
+  return jsonb_build_object(
+    'request', to_jsonb(_r) - 'user_id' || jsonb_build_object('tags', public.request_tag_list(_r.id),
+       'status', case when _r.status = 'open' and _r.expires_at <= now() then 'expired' else _r.status end),
+    'responses', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', x.id, 'message', x.message, 'price_inr', x.price_inr, 'ready_in_days', x.ready_in_days,
+        'images', to_jsonb(x.images), 'status', x.status, 'hidden', x.hidden, 'created_at', x.created_at, 'updated_at', x.updated_at,
+        'shop', case when x.status = 'shortlisted' or _admin
+                     then public.shop_card(s, _r.lat, _r.lng)
+                     else public.shop_card(s, _r.lat, _r.lng) - 'phone' - 'whatsapp' end
+                 || jsonb_build_object('country_code', s.country_code))
+        order by (x.status = 'shortlisted') desc, x.created_at)
+      from public.request_responses x join public.shops s on s.id = x.shop_id
+      where x.request_id = p_id and (not x.hidden or _admin)), '[]'::jsonb)
+  );
+end $$;
+
+-- 2) The buyer's choice is final: sent -> shortlisted or declined, nothing after that.
+create or replace function public.set_response_status(p_response uuid, p_status text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  _x public.request_responses;
+  _r public.custom_requests;
+  _owner uuid;
+begin
+  perform public.require_user();
+  if p_status not in ('shortlisted', 'declined') then raise exception 'Unknown status.'; end if;
+  select * into _x from public.request_responses where id = p_response;
+  select * into _r from public.custom_requests where id = _x.request_id;
+  if _r.id is null or _r.user_id <> auth.uid() then raise exception 'Reply not found.'; end if;
+  if _x.status <> 'sent' then raise exception 'You have already made your choice for this reply. It cannot be changed.'; end if;
+  update public.request_responses set status = p_status where id = p_response;
+  if p_status = 'shortlisted' then
+    select owner_id into _owner from public.shops where id = _x.shop_id;
+    perform public.notify(_owner, 'response_shortlisted', 'A buyer shortlisted your reply',
+      _r.title || ' — expect a call or WhatsApp soon.', '/seller?tab=requests');
+  end if;
+end $$;
+
+-- 3) The seller can edit a reply only until the buyer decides.
+create or replace function public.respond_request(p_shop uuid, p_request uuid, p jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  _s public.shops := public.owned_shop(p_shop);
+  _r public.custom_requests;
+  _existing public.request_responses;
+  _images text[];
+  _id uuid;
+begin
+  if not exists (select 1 from public.request_unlocks where request_id = p_request and shop_id = p_shop) then
+    raise exception 'Open the request before replying.';
+  end if;
+  select * into _r from public.custom_requests where id = p_request;
+  if _r.status <> 'open' or _r.expires_at <= now() then raise exception 'This request is closed.'; end if;
+  if length(coalesce(public.nz(p ->> 'message'), '')) < 2 then raise exception 'Write a short message to the buyer.'; end if;
+  _images := public.check_media_paths(array(select jsonb_array_elements_text(coalesce(p -> 'images', '[]'))), 4);
+  select * into _existing from public.request_responses where request_id = p_request and shop_id = p_shop;
+  if _existing.id is null then
+    if _r.response_count >= public.setting_int('max_responses_per_request', 10) then
+      raise exception 'This buyer already has enough replies. Watch for the next request!';
+    end if;
+    insert into public.request_responses (request_id, shop_id, message, price_inr, ready_in_days, images)
+    values (p_request, p_shop, trim(p ->> 'message'), nullif(p ->> 'price_inr', '')::integer,
+            nullif(p ->> 'ready_in_days', '')::integer, _images)
+    returning id into _id;
+    perform public.notify(_r.user_id, 'response_new', _s.name || ' replied to your request',
+      left(trim(p ->> 'message'), 120), '/account/requests?id=' || _r.id);
+  else
+    if _existing.status <> 'sent' then
+      raise exception 'The buyer has already decided on your reply, so it can no longer be edited.';
+    end if;
+    update public.request_responses set message = trim(p ->> 'message'), price_inr = nullif(p ->> 'price_inr', '')::integer,
+      ready_in_days = nullif(p ->> 'ready_in_days', '')::integer, images = _images, seen_by_buyer = false
+    where id = _existing.id returning id into _id;
+  end if;
+  return jsonb_build_object('id', _id);
+end $$;
+
+-- 4) Every request-pass purchase adds its own allowance (buy as many times as you like).
+create or replace function public.buyer_status(p_user uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  _pl public.plans := public.buyer_plan(p_user);
+  _since timestamptz;
+  _ends timestamptz;
+  _n integer := 1;
+  _quota integer;
+  _used integer;
+  _refunded integer;
+begin
+  if _pl.code = 'buyer_free' or _pl.code is null then
+    _since := now() - make_interval(days => coalesce(_pl.duration_days, 30));
+  else
+    select min(starts_at), max(ends_at), count(*) into _since, _ends, _n from public.user_subscriptions
+    where user_id = p_user and plan_code = _pl.code and starts_at <= now() and ends_at > now();
+  end if;
+  _quota := case when _pl.request_quota is null then null else _pl.request_quota * greatest(_n, 1) end;
+  select count(*) filter (where public.request_counts(r)), count(*) filter (where not public.request_counts(r))
+  into _used, _refunded from public.custom_requests r where r.user_id = p_user and r.created_at >= _since;
+  return jsonb_build_object('plan_code', _pl.code, 'plan_name', _pl.name, 'quota', _quota,
+    'used', _used, 'refunded', _refunded,
+    'remaining', case when _quota is null then null else greatest(_quota - _used, 0) end,
+    'ends_at', _ends, 'passes', greatest(_n, 1));
+end $$;
+
+-- Limited passes start now and add to what you already have; unlimited plans extend the end date.
+create or replace function public.payment_mark_paid(p_order_id text, p_payment_id text,
+                                                     p_amount_paise integer, p_method text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  _pay public.payments;
+  _pl public.plans;
+  _ends timestamptz;
+  _start timestamptz;
+begin
+  select * into _pay from public.payments where razorpay_order_id = p_order_id for update;
+  if not found then raise exception 'Unknown order %', p_order_id; end if;
+  select * into _pl from public.plans where code = _pay.plan_code;
+  if _pay.status = 'paid' then
+    return jsonb_build_object('status', 'paid', 'already', true, 'ends_at',
+      case when _pl.audience = 'buyer'
+           then (select max(ends_at) from public.user_subscriptions where user_id = _pay.user_id and plan_code = _pay.plan_code)
+           else public.shop_plan_ends(_pay.shop_id) end);
+  end if;
+  if p_amount_paise is distinct from _pay.amount_paise then
+    raise exception 'Amount mismatch for order %', p_order_id;
+  end if;
+  update public.payments set status = 'paid', razorpay_payment_id = p_payment_id, method = p_method,
+    paid_at = now(), error_reason = null
+  where id = _pay.id;
+  if _pl.audience = 'buyer' then
+    if _pl.request_quota is null then
+      select max(ends_at) into _start from public.user_subscriptions
+      where user_id = _pay.user_id and plan_code = _pay.plan_code and ends_at > now();
+      _start := greatest(coalesce(_start, now()), now());
+    else
+      _start := now();
+    end if;
+    _ends := _start + make_interval(days => _pl.duration_days);
+    insert into public.user_subscriptions (user_id, plan_code, starts_at, ends_at, payment_id)
+    values (_pay.user_id, _pay.plan_code, _start, _ends, _pay.id);
+  else
+    _ends := public.grant_subscription(_pay.shop_id, _pay.plan_code, _pl.duration_days, _pay.id);
+  end if;
+  return jsonb_build_object('status', 'paid', 'already', false, 'ends_at', _ends);
+end $$;
