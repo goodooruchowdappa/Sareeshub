@@ -124,9 +124,17 @@ function Detail({ id, sent, back }: { id: string; sent: boolean; back: () => voi
   if (!d) return <div className="h-48 animate-pulse rounded-2xl bg-sand" />;
   const r = d.request;
 
-  async function setReply(rid: string, s: string) {
-    await rpc(supabase(), "set_response_status", { p_response: rid, p_status: s });
-    if (s === "shortlisted") flushNotifications();
+  async function decide(rid: string, s: "shortlisted" | "declined", shop: string) {
+    const ask = s === "shortlisted"
+      ? `Shortlist ${shop}? You'll get their phone and WhatsApp. This choice is final.`
+      : `Not interested in ${shop}'s reply? This choice is final.`;
+    if (!window.confirm(ask)) return;
+    try {
+      await rpc(supabase(), "set_response_status", { p_response: rid, p_status: s });
+      if (s === "shortlisted") flushNotifications();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "Couldn't save your choice.");
+    }
     load();
   }
   async function confirmClose() {
@@ -221,17 +229,20 @@ function Detail({ id, sent, back }: { id: string; sent: boolean; back: () => voi
                     </div>
                   )}
                   <div className="mt-4 flex flex-wrap gap-2">
-                    {x.shop.whatsapp && <a className="btn-whatsapp" href={whatsappLink(x.shop.whatsapp, msg, x.shop.country_code)} target="_blank" rel="noopener">WhatsApp</a>}
-                    <a className="btn-outline" href={telLink(x.shop.phone)}>Call</a>
-                    {x.status !== "shortlisted" ? (
-                      <button className="btn-ghost" onClick={() => setReply(x.id, "shortlisted")}>☆ Shortlist</button>
-                    ) : (
-                      <button className="btn-ghost text-zari-700" onClick={() => setReply(x.id, "sent")}>★ Shortlisted</button>
+                    {x.status === "shortlisted" && (
+                      <>
+                        {x.shop.whatsapp && <a className="btn-whatsapp" href={whatsappLink(x.shop.whatsapp, msg, x.shop.country_code)} target="_blank" rel="noopener">WhatsApp</a>}
+                        {x.shop.phone && <a className="btn-outline" href={telLink(x.shop.phone)}>Call</a>}
+                        <span className="inline-flex min-h-[44px] items-center px-2 text-sm font-semibold text-zari-700">★ Shortlisted</span>
+                      </>
                     )}
-                    {x.status !== "declined" ? (
-                      <button className="btn-ghost text-muted" onClick={() => setReply(x.id, "declined")}>Not for me</button>
-                    ) : (
-                      <button className="btn-ghost text-muted" onClick={() => setReply(x.id, "sent")}>Undo</button>
+                    {x.status === "declined" && <span className="inline-flex min-h-[44px] items-center px-2 text-sm text-muted">Not for me</span>}
+                    {x.status === "sent" && (
+                      <>
+                        <button className="btn-primary" onClick={() => decide(x.id, "shortlisted", x.shop.name)}>☆ Shortlist</button>
+                        <button className="btn-ghost text-muted" onClick={() => decide(x.id, "declined", x.shop.name)}>Not for me</button>
+                        <p className="w-full text-xs text-muted">Shortlist to unlock their phone and WhatsApp. Your choice is final.</p>
+                      </>
                     )}
                   </div>
                 </li>

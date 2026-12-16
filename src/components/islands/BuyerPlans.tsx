@@ -55,7 +55,7 @@ export default function BuyerPlans({ me, status, onPaid, compact = false }: { me
               {!compact && <ul className="mt-2 flex-1 space-y-1 text-sm text-muted">{p.features.map((f) => <li key={f}>✓ {f}</li>)}</ul>}
               {p.price_inr > 0 ? (
                 <button type="button" className="btn-primary mt-3" disabled={!!busy} onClick={() => buy(p.code)}>
-                  {busy === p.code ? "Opening payment…" : current ? "Extend" : `Get ${p.name}`}
+                  {busy === p.code ? "Opening payment…" : current ? (p.request_quota == null ? "Extend" : `Buy again (+${p.request_quota})`) : `Get ${p.name}`}
                 </button>
               ) : (
                 <p className="mt-3 text-center text-xs text-muted">Free for everyone</p>
@@ -65,7 +65,7 @@ export default function BuyerPlans({ me, status, onPaid, compact = false }: { me
         })}
       </div>
       <p className="text-xs text-muted">
-        Secure payments by Razorpay — UPI, cards, netbanking, wallets. One-time payment, no auto-renewal.{" "}
+        Secure payments by Razorpay — UPI, cards, netbanking, wallets. One-time payment, no auto-renewal. Buy a pass again any time — each one adds more requests.{" "}
         <a className="underline" href="/refund-policy">Refund policy</a>.
       </p>
     </div>

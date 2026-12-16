@@ -29,6 +29,7 @@ const BUDGETS = [
 export default function RequestForm() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [me, setMe] = useState<Me | null>(null);
+  const [buyMore, setBuyMore] = useState(false);
   const [status, setStatus] = useState<BuyerStatus | null>(null);
   const [images, setImages] = useState<string[]>([]);
   const [tags, setTags] = useState<TagRef[]>([]);
@@ -127,7 +128,9 @@ export default function RequestForm() {
         <strong>{status.plan_name}</strong> plan ·{" "}
         {status.quota == null ? "unlimited requests" : `${status.remaining} of ${status.quota} request${status.quota === 1 ? "" : "s"} left`}
         {" · "}<a className="underline" href="/account/requests">My requests</a>
+        {" · "}<button type="button" className="font-semibold text-brand-700 underline" onClick={() => setBuyMore((v) => !v)}>{buyMore ? "Hide passes" : "Buy more requests"}</button>
       </p>
+      {buyMore && <BuyerPlans me={me} status={status} compact onPaid={(st, m) => { setStatus(st); setPaidMsg(m); setBuyMore(false); }} />}
 
       <section className="card space-y-4 p-4 sm:p-5">
         <h2 className="text-xl">What are you looking for?</h2>
